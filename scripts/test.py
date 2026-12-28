@@ -83,8 +83,12 @@ def main():
 
     print("# 4. Everything together")
     r = kubectl("apply", "-k", "shop/base", check=False)
-    r = kubectl("rollout", "status", "-n", "payments", "deployment/checkout-api", "--timeout=10s", check=False)
-    check("the weak version can't come back", r.returncode != 0, r.stdout)
+    for app in ("checkout-api", "legacy-worker", "analytics-job"):
+        refused = any(app in part and "ironkube-" in part for part in r.stderr.split("Error from server"))
+        check(f"the weak {app} is refused as soon as someone applies it", refused, r.stderr)
+    live = json.loads(kubectl("get", "-n", "payments", "deployment/checkout-api", "-o", "json").stdout)
+    security = live["spec"]["template"]["spec"]["containers"][0]["securityContext"]
+    check("the fixed checkout-api is still the one running", security.get("readOnlyRootFilesystem") is True, security)
     shop("fixed")
     kubectl("rollout", "restart", "-n", "payments", "deployment/checkout-api")
     shop("fixed")
