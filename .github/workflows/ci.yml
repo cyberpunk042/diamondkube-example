@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: {go-version: "1.27", cache: false}
+        with: {go-version: "1.27.5", cache: false}
       - name: What this machine supports
         run: uname -r; cat /sys/kernel/security/lsm; echo; ls -la /sys/kernel/btf/vmlinux
       - run: make cluster
@@ -34,11 +34,20 @@ jobs:
           kubectl logs -n kubearmor deployment/kubearmor-relay --tail=20 || true
           kubectl describe pods -n payments | tail -60
 
-  nirmata:
+  nirmata-agent:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      - name: The Nirmata agent can be downloaded without an account
-        run: . ./versions.env && docker pull "reg.nirmata.io/nirmata/go-nirmata-agent:$NIRMATA_VERSION"
+      - run: make cluster
+      - run: make nirmata
+      - name: It keeps running
+        run: |
+          sleep 30
+          kubectl get pods -n nirmata
+          kubectl wait --for=condition=Ready pod -n nirmata -l app.kubernetes.io/instance=nirmata-agent --timeout=30s
+          kubectl logs -n nirmata -l app.kubernetes.io/instance=nirmata-agent --tail=20
+      - name: Show what went wrong
+        if: failure()
+        run: kubectl describe pods -n nirmata | tail -50; kubectl logs -n nirmata -l app.kubernetes.io/instance=nirmata-agent --tail=50

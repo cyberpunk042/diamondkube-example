@@ -1,0 +1,5 @@
+# The agent on its own: no Nirmata account, no AI model and no access to your repositories.
+nirmata: {auth: none}
+llm: {enabled: false}
+tool: {enabled: false}
+remediator: {enabled: false}
