@@ -14,7 +14,7 @@ sudo mkdir -p "$(dirname "$config")"
 echo "$want" | sudo tee "$config" >/dev/null
 script=$(mktemp)
 trap 'rm -f "$script"' EXIT
-curl -fsSL "https://raw.githubusercontent.com/k3s-io/k3s/${K3S_VERSION/+/%2B}/install.sh" -o "$script"
+curl -fsSL --retry 5 --retry-delay 3 "https://raw.githubusercontent.com/k3s-io/k3s/${K3S_VERSION/+/%2B}/install.sh" -o "$script"
 sudo INSTALL_K3S_VERSION="$K3S_VERSION" INSTALL_K3S_EXEC="--disable=traefik" sh "$script"
 umask 077
 mkdir -p "$HOME/.kube"
