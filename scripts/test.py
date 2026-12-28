@@ -109,12 +109,12 @@ def main():
     live = json.loads(kubectl("get", "-n", "payments", "deployment/checkout-api", "-o", "json").stdout)
     security = live["spec"]["template"]["spec"]["containers"][0]["securityContext"]
     check("the fixed checkout-api is still the one running", security.get("readOnlyRootFilesystem") is True, security)
-    image = live["spec"]["template"]["spec"]["containers"][0]["image"]
-    check("and it's tied to the exact image that was checked", re.search(r"/shop/checkout-api:1\.0@sha256:[0-9a-f]{64}$", image), image)
     shop("fixed")
     kubectl("rollout", "restart", "-n", "payments", "deployment/checkout-api")
     shop("fixed")
     check("the fixed app restarts under all the rules", attack.healthy())
+    image = kubectl("get", "-n", "payments", "deployment/checkout-api", "-o", "jsonpath={.spec.template.spec.containers[0].image}").stdout
+    check("and is now tied to the exact image that was checked", re.search(r"/shop/checkout-api:1\.0@sha256:[0-9a-f]{64}$", image), image)
     for _ in range(30):
         results, _ = attack.run()
         if set(results.values()) == {"refused"}:
