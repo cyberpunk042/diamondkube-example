@@ -1,4 +1,4 @@
-# Written by IronKube-Wizard. Only this comment is ours.
+# Written by DiamondKube. Only this comment is ours.
 # It makes the app's files read-only, and gives it the one folder it was seen writing to.
 apiVersion: apps/v1
 kind: Deployment

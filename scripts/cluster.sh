@@ -19,7 +19,7 @@ sudo INSTALL_K3S_VERSION="$K3S_VERSION" INSTALL_K3S_EXEC="--disable=traefik" sh 
 umask 077
 mkdir -p "$HOME/.kube"
 if [ -e "$HOME/.kube/config" ]; then
-  out="$HOME/.kube/ironkube-example"
+  out="$HOME/.kube/diamondkube-example"
   echo "You already have a kubeconfig. Run: export KUBECONFIG=$out"
 else
   out="$HOME/.kube/config"

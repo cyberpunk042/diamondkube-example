@@ -1,6 +1,6 @@
-# ironkube-example
+# diamondkube-example
 
-[![CI](https://github.com/cyberpunk042/ironkube-example/actions/workflows/ci.yml/badge.svg)](https://github.com/cyberpunk042/ironkube-example/actions/workflows/ci.yml)
+[![CI](https://github.com/cyberpunk042/diamondkube-example/actions/workflows/ci.yml/badge.svg)](https://github.com/cyberpunk042/diamondkube-example/actions/workflows/ci.yml)
 
 A small shop on Kubernetes, attacked and then protected step by step. It shows how five parts work together, and every claim on this page about blocking an attack is tested on a real cluster for each change.
 
@@ -11,14 +11,14 @@ A small shop on Kubernetes, attacked and then protected step by step. It shows h
 | [Kyverno](https://kyverno.io) | Before an app starts | Refuses unsafe settings, and images that nobody you trust has signed |
 | [KubeArmor](https://kubearmor.io) | While an app runs | Refuses unsafe actions inside the container |
 | [Network policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/) | When apps connect | Built into Kubernetes. Refuse connections between apps that shouldn't talk |
-| [IronKube-Wizard](https://github.com/cyberpunk042/ironkube-wizard) | When you set it up, and whenever you check | Shows what would break, writes fixes for weak apps, creates all the policies, and proves they work. Later, tells you if any of that protection is gone |
+| [DiamondKube](https://github.com/cyberpunk042/diamondkube) | When you set it up, and whenever you check | Shows what would break, writes fixes for weak apps, creates all the policies, and proves they work. Later, tells you if any of that protection is gone |
 | [Nirmata agent](https://github.com/nirmata/kyverno-charts/tree/main/charts/nirmata-agent) | After a problem is found | Optional. Can open pull requests that fix problems |
 
 Neither Kyverno nor KubeArmor is enough alone. Kyverno can't see what happens inside a running container. KubeArmor doesn't check how an app is configured, or who built it. And neither stops one app from connecting to another here.
 
 ```mermaid
 flowchart LR
-  you([You]) --> wizard[IronKube-Wizard]
+  you([You]) --> wizard[DiamondKube]
   wizard -- creates policies --> kyverno
   wizard -- creates policies --> armor
   wizard -- creates policies --> net
@@ -90,7 +90,7 @@ make shop
 **7. Now a month passes.** Someone urgently needs a shell in `checkout-api`, deletes the policy that refuses it, and forgets to put it back. Nothing breaks and nobody is told. But the first attack works again:
 
 ```bash
-kubectl delete kubearmorpolicy -n payments ironkube-no-shell-deployment-checkout-api
+kubectl delete kubearmorpolicy -n payments diamondkube-no-shell-deployment-checkout-api
 ```
 
 ```bash
@@ -125,12 +125,12 @@ make restore
 
 | Attack on `checkout-api` | Policy that stops it |
 |---|---|
-| Open a shell | `ironkube-no-shell-…` |
-| Run the package manager | `ironkube-no-package-managers-…` |
-| Drop a tool and run it | `ironkube-no-dropped-tools-…` |
-| Steal the pod's Kubernetes credentials | `ironkube-no-credentials-…` |
-| Place orders from `legacy-worker`, which has no business there | `ironkube-same-namespace-only`, a network policy |
-| Replace the image behind the version it uses, then start it | `ironkube-signed-images`, a Kyverno policy |
+| Open a shell | `diamondkube-no-shell-…` |
+| Run the package manager | `diamondkube-no-package-managers-…` |
+| Drop a tool and run it | `diamondkube-no-dropped-tools-…` |
+| Steal the pod's Kubernetes credentials | `diamondkube-no-credentials-…` |
+| Place orders from `legacy-worker`, which has no business there | `diamondkube-same-namespace-only`, a network policy |
+| Replace the image behind the version it uses, then start it | `diamondkube-signed-images`, a Kyverno policy |
 
 Each attack must work before the guards are on. Otherwise, a later refusal would prove nothing. These attacks don't use the wizard, so they check its work independently. The test also checks that KubeArmor's own alert names the right policy. For the fifth, it checks that the storefront still gets through.
 

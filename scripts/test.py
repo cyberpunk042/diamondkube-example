@@ -32,7 +32,7 @@ class Wizard:
     """Uses the same local API as the wizard's own screens."""
 
     def __enter__(self):
-        self.p = subprocess.Popen(["bin/ironkube-wizard"], stdout=subprocess.PIPE, text=True)
+        self.p = subprocess.Popen(["bin/diamondkube"], stdout=subprocess.PIPE, text=True)
         for line in self.p.stdout:
             if m := re.search(r"(http://\S+/)#(\S+)", line):
                 self.url, self.token = m.groups()
@@ -44,7 +44,7 @@ class Wizard:
         self.p.wait()
 
     def post(self, path, body):
-        r = urllib.request.Request(self.url + "api/" + path, json.dumps(body).encode(), {"X-IronKube-Token": self.token})
+        r = urllib.request.Request(self.url + "api/" + path, json.dumps(body).encode(), {"X-DiamondKube-Token": self.token})
         with urllib.request.urlopen(r, timeout=200) as f:
             return [json.loads(line) for line in f]
 
@@ -54,7 +54,7 @@ class Wizard:
 
 def saved_check(*args):
     """Runs the wizard's check against the file it saved."""
-    r = subprocess.run(["bin/ironkube-wizard", "check", *args], capture_output=True, text=True, timeout=300)
+    r = subprocess.run(["bin/diamondkube", "check", *args], capture_output=True, text=True, timeout=300)
     return r.returncode, r.stdout + r.stderr
 
 
@@ -74,7 +74,7 @@ def without_comments(path):
 
 
 def main():
-    for old in ("ironkube.yaml", "ironkube-fixes"):
+    for old in ("diamondkube.yaml", "diamondkube-fixes"):
         if os.path.exists(old):
             sys.exit(f"{old} is from an earlier run. Move it away first.")
     print("# 1. The weak shop, with no guards")
@@ -86,7 +86,7 @@ def main():
 
     check("someone can replace the image behind a version the shop uses", attack.replace_image() == "succeeded")
 
-    print("# 2. IronKube-Wizard shows the problems, then sets up Kyverno and KubeArmor")
+    print("# 2. DiamondKube shows the problems, then sets up Kyverno and KubeArmor")
     with Wizard() as w:
         p = w.plan()
         weak = sorted(r["name"] for r in p["results"] if r["blocked"])
@@ -125,7 +125,7 @@ def main():
               and any(x.get("app") == "checkout-api" and x["outcome"] == "blocked" for x in net), net)
 
         saved = w.post("save", {})[0]
-        check("the wizard saves the setup", saved["path"] == os.path.abspath("ironkube.yaml") and os.path.exists("ironkube.yaml"), saved)
+        check("the wizard saves the setup", saved["path"] == os.path.abspath("diamondkube.yaml") and os.path.exists("diamondkube.yaml"), saved)
 
     print("# 3. The same attacks as before, from outside the wizard")
     results, blockers = attack.run()
@@ -142,7 +142,7 @@ def main():
     print("# 4. Everything together")
     r = kubectl("apply", "-k", "shop/base", check=False)
     for app in ("checkout-api", "legacy-worker", "analytics-job"):
-        refused = any(app in part and "ironkube-" in part for part in r.stderr.split("Error from server"))
+        refused = any(app in part and "diamondkube-" in part for part in r.stderr.split("Error from server"))
         check(f"the weak {app} is refused as soon as someone applies it", refused, r.stderr)
     live = json.loads(kubectl("get", "-n", "payments", "deployment/checkout-api", "-o", "json").stdout)
     security = live["spec"]["template"]["spec"]["containers"][0]["securityContext"]

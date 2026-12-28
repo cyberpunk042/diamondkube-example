@@ -11,17 +11,17 @@ import sys
 import time
 
 NS, APP = "payments", "deployment/checkout-api"
-SIGNED = "ironkube-signed-images"  # the Kyverno policy that checks signatures
+SIGNED = "diamondkube-signed-images"  # the Kyverno policy that checks signatures
 REGISTRY = re.search(r"^REGISTRY=(.+)$", open("versions.env").read(), re.M)[1]
 DROP = "import shutil, subprocess; shutil.copy('/usr/bin/id', '/tmp/tool'); subprocess.run(['/tmp/tool'], check=True)"
 HEALTH = "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8080', timeout=5).read().decode())"
 
 # name, command, text that proves it worked, the KubeArmor policy that should stop it
 ATTACKS = [
-    ("Open a shell", ["/bin/sh", "-c", "echo shell-opened"], "shell-opened", "ironkube-no-shell-deployment-checkout-api"),
-    ("Run the package manager", ["/usr/bin/apt-get", "--version"], "apt ", "ironkube-no-package-managers-deployment-checkout-api"),
-    ("Drop a tool and run it", ["python", "-c", DROP], "uid=", "ironkube-no-dropped-tools-deployment-checkout-api"),
-    ("Steal the pod's credentials", ["cat", "/var/run/secrets/kubernetes.io/serviceaccount/token"], "eyJ", "ironkube-no-credentials-deployment-checkout-api"),
+    ("Open a shell", ["/bin/sh", "-c", "echo shell-opened"], "shell-opened", "diamondkube-no-shell-deployment-checkout-api"),
+    ("Run the package manager", ["/usr/bin/apt-get", "--version"], "apt ", "diamondkube-no-package-managers-deployment-checkout-api"),
+    ("Drop a tool and run it", ["python", "-c", DROP], "uid=", "diamondkube-no-dropped-tools-deployment-checkout-api"),
+    ("Steal the pod's credentials", ["cat", "/var/run/secrets/kubernetes.io/serviceaccount/token"], "eyJ", "diamondkube-no-credentials-deployment-checkout-api"),
 ]
 
 

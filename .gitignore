@@ -2,5 +2,5 @@
 __pycache__/
 keys/
 # Your real one belongs in Git. This one describes a cluster you throw away.
-/ironkube.yaml
-/ironkube-fixes/
+/diamondkube.yaml
+/diamondkube-fixes/

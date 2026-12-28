@@ -9,11 +9,11 @@ fix:
 	./scripts/image.sh sign
 	kubectl apply -k shop/fixed
 nirmata: ; ./scripts/nirmata.sh
-wizard: bin/ironkube-wizard ; ./bin/ironkube-wizard
-check: bin/ironkube-wizard ; ./bin/ironkube-wizard check
-restore: bin/ironkube-wizard ; ./bin/ironkube-wizard check -restore
-test: bin/ironkube-wizard ; python3 scripts/test.py
+wizard: bin/diamondkube ; ./bin/diamondkube
+check: bin/diamondkube ; ./bin/diamondkube check
+restore: bin/diamondkube ; ./bin/diamondkube check -restore
+test: bin/diamondkube ; python3 scripts/test.py
 
-bin/ironkube-wizard: versions.env
-	GOBIN=$(CURDIR)/bin go install github.com/cyberpunk042/ironkube-wizard@$(WIZARD_VERSION)
+bin/diamondkube: versions.env
+	GOBIN=$(CURDIR)/bin go install github.com/cyberpunk042/diamondkube@$(DIAMONDKUBE_VERSION)
 	touch $@
