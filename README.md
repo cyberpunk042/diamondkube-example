@@ -118,3 +118,7 @@ This removes the cluster and everything in it:
 ```bash
 /usr/local/bin/k3s-uninstall.sh
 ```
+
+## License
+
+[Apache 2.0](LICENSE). The tools it installs have their own licenses.
