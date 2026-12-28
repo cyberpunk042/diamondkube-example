@@ -1,0 +1,12 @@
+autoDeploy: true
+imagePinning: true
+kubearmorConfig:
+  defaultFilePosture: audit
+  defaultNetworkPosture: audit
+  defaultCapabilitiesPosture: audit
+  defaultVisibility: none
+  # The attack script reads the alerts from the relay's log.
+  enableStdOutAlerts: true
+  enableStdOutLogs: false
+  enableStdOutMsgs: false
+  alertThrottling: false

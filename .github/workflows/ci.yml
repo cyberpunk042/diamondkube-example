@@ -1,0 +1,44 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  full-stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: {go-version: "1.27", cache: false}
+      - name: What this machine supports
+        run: uname -r; cat /sys/kernel/security/lsm; echo; ls -la /sys/kernel/btf/vmlinux
+      - run: make cluster
+      - run: make stack
+      - run: make test
+      - name: Show what went wrong
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide
+          kubectl get nodes --show-labels
+          kubectl get kubearmorpolicies,validatingpolicies -A
+          kubectl get events -A --sort-by=.lastTimestamp | tail -40
+          kubectl logs -n kubearmor -l kubearmor-app=kubearmor --tail=60 || true
+          kubectl logs -n kubearmor deployment/kubearmor-relay --tail=20 || true
+          kubectl describe pods -n payments | tail -60
+
+  nirmata:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: The Nirmata agent can be downloaded without an account
+        run: . ./versions.env && docker pull "reg.nirmata.io/nirmata/go-nirmata-agent:$NIRMATA_VERSION"

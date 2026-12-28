@@ -1,0 +1,8 @@
+# The same shop, with one small patch for each weak app.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [../base]
+patches:
+  - path: checkout-api.yaml
+  - path: legacy-worker.yaml
+  - path: analytics-job.yaml

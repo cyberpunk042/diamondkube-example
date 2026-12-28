@@ -1,0 +1,4 @@
+# The shop as many teams first write it. Weak on purpose. Don't use it for real.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [namespaces.yaml, checkout-api.yaml, legacy-worker.yaml, analytics-job.yaml, storefront.yaml]

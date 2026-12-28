@@ -1,0 +1,15 @@
+# Weak: it runs as root
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: legacy-worker, namespace: batch}
+spec:
+  serviceName: legacy-worker
+  selector: {matchLabels: {app: legacy-worker}}
+  template:
+    metadata: {labels: {app: legacy-worker}}
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: worker
+          image: docker.io/library/busybox:1.38.0
+          command: [sh, -c, "while true; do date > /tmp/heartbeat; sleep 5; done"]

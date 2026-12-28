@@ -1,0 +1,17 @@
+# It never needed the node's files: a container already sees the node's load in /proc/loadavg.
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: analytics-job, namespace: data-eng}
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          hostNetwork: null
+          containers:
+            - name: collect
+              image: docker.io/library/busybox:1.38.0
+              command: [cat, /proc/loadavg]
+              securityContext: {runAsNonRoot: true, runAsUser: 10001, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true}
+              volumeMounts: [{mountPath: /host/proc, $patch: delete}]
+          volumes: [{name: proc, $patch: delete}]

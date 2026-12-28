@@ -1,0 +1,18 @@
+# Weak: it uses the node's network and files, and an image with no fixed version
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: analytics-job, namespace: data-eng}
+spec:
+  schedule: "0 3 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          hostNetwork: true
+          containers:
+            - name: collect
+              image: docker.io/library/busybox:latest
+              command: [cat, /host/proc/loadavg]
+              volumeMounts: [{name: proc, mountPath: /host/proc, readOnly: true}]
+          volumes: [{name: proc, hostPath: {path: /proc}}]
