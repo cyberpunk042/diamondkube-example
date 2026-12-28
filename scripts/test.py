@@ -11,7 +11,7 @@ import urllib.request
 import attack
 from attack import kubectl
 
-BLOCK = {"profile": "Production", "strictness": "Enforce", "runtime": "Block", "network": "Separate", "auditNamespaces": [],
+BLOCK = {"profile": "Production", "strictness": "Enforce", "runtime": "Block", "network": "Deny", "auditNamespaces": [],
          "images": "Known", "signedPlaces": [f"{attack.REGISTRY}/shop/"], "signKey": open("keys/cosign.pub").read()}
 failed = 0
 
@@ -45,7 +45,7 @@ class Wizard:
 
     def post(self, path, body):
         r = urllib.request.Request(self.url + "api/" + path, json.dumps(body).encode(), {"X-DiamondKube-Token": self.token})
-        with urllib.request.urlopen(r, timeout=200) as f:
+        with urllib.request.urlopen(r, timeout=330) as f:
             return [json.loads(line) for line in f]
 
     def plan(self):
@@ -92,6 +92,7 @@ def main():
     check("every attack works, so the later refusals mean something", set(results.values()) == {"succeeded"}, results)
     works("legacy-worker can place orders, though it never should", attack.from_worker)
     works("so can the storefront", attack.from_storefront)
+    works("checkout-api can connect to the internet, where stolen data would go", attack.send_out)
 
     check("someone can replace the image behind a version the shop uses", attack.replace_image() == "succeeded")
 
@@ -107,6 +108,9 @@ def main():
         check("legacy-worker and storefront keep their shell", {modes[a]["no-shell"] for a in ("legacy-worker", "storefront")} == {"Watch"}, modes)
         opened = {o["service"]: o["from"] for n in p["network"] for o in n["open"]}
         check("it keeps the storefront open to all, and checkout-api to the frontend only", opened == {"storefront": [], "checkout-api": ["frontend"]}, p["network"])
+
+        check("every app namespace would close, and the system's own are left alone", {n["namespace"]: n["deny"] for n in p["network"]} ==
+              {"batch": True, "data-eng": True, "default": True, "frontend": True, "payments": True}, p["network"])
 
         fixes = {f["name"]: f for f in w.post("fixes", BLOCK)[0]}
         left = {name: f["left"] for name, f in fixes.items()}
@@ -132,6 +136,7 @@ def main():
         net = w.post("prove-network", {})[0]
         check("its own test connections are blocked", {x["outcome"] for x in net} <= {"blocked", "absent", "not-tested"}
               and any(x.get("app") == "checkout-api" and x["outcome"] == "blocked" for x in net), net)
+        check("a namespace created just now starts closed", any(x["rule"] == "new" and x["outcome"] == "blocked" for x in net), net)
 
         saved = w.post("save", {})[0]
         check("the wizard saves the setup", saved["path"] == os.path.abspath("diamondkube.yaml") and os.path.exists("diamondkube.yaml"), saved)
@@ -144,6 +149,8 @@ def main():
     check("the app still takes orders", attack.healthy())
     check("legacy-worker can't reach checkout-api any more", attack.from_worker() == "refused", attack.from_worker())
     works("the storefront still can", attack.from_storefront)
+    out = attack.send_out()
+    check("checkout-api can't connect to the internet any more", out == "refused", out)
 
     image = attack.replace_image()
     check("the replaced image is refused, and the real one isn't", image == "refused", image)

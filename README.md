@@ -10,7 +10,7 @@ A small shop on Kubernetes, attacked and then protected step by step. It shows h
 |---|---|---|
 | [Kyverno](https://kyverno.io) | Before an app starts | Refuses unsafe settings, and images that nobody you trust has signed |
 | [KubeArmor](https://kubearmor.io) | While an app runs | Refuses unsafe actions inside the container |
-| [Network policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/) | When apps connect | Built into Kubernetes. Refuse connections between apps that shouldn't talk |
+| [Network policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/) | When apps connect | Built into Kubernetes. Refuse every connection, in and out, except the few that the shop needs |
 | [DiamondKube](https://github.com/cyberpunk042/diamondkube) | When you set it up, and whenever you check | Shows what would break, writes fixes for weak apps, creates all the policies, and proves they work. Later, tells you if any of that protection is gone |
 | [Nirmata agent](https://github.com/nirmata/kyverno-charts/tree/main/charts/nirmata-agent) | After a problem is found | Optional. Can open pull requests that fix problems |
 
@@ -47,18 +47,18 @@ make cluster
 make stack shop
 ```
 
-**2. Attack it.** Once the shop is running, all six attacks succeed.
+**2. Attack it.** Once the shop is running, all seven attacks succeed.
 
 ```bash
 make attack
 ```
 
-**3. Open the wizard.** Choose **Production**, **Block now**, **Block**, **Separate namespaces** and **Only known places**. Then:
+**3. Open the wizard.** Choose **Production**, **Block now**, **Block**, **Deny by default** and **Only known places**. Then:
 
 - Tick `10.43.0.50:5000/shop/`, the shop's own registry.
 - Paste the key from `keys/cosign.pub`. `make stack` made it for you.
 
-The preview shows three weak apps, and what each app would no longer be able to do while it runs. Don't turn it on yet.
+The preview shows three weak apps, what each app would no longer be able to do while it runs, and the few connections that stay open. Don't turn it on yet.
 
 ```bash
 make wizard
@@ -69,13 +69,13 @@ DiamondKube opens with your diamond: eight sides of the shop's protection, and w
 - **`checkout-api`** and **`legacy-worker`:** it saw that they only write to `/tmp`, so it makes everything else read-only. Its patches are the ones in [`shop/fixed`](shop/fixed).
 - **`analytics-job`:** it does most of the work, but leaves one thing to you. It can't know why the job uses the node's files.
 
-**4. In a second terminal, apply the fixes.** This uses the wizard's two patches and one that we finished by hand. It also signs the image of `checkout-api`. Click **Test my apps again**, or go back a step and preview again: no app would be blocked. Now turn it on and run all three sets of test attacks. In the last step, click **Save my setup**.
+**4. In a second terminal, apply the fixes.** This uses the wizard's two patches and one that we finished by hand. It also signs the image of `checkout-api`. Click **Test my apps again**, or go back a step and preview again: no app would be blocked. Now turn it on. The wizard watches the shop for 40 seconds, and puts everything back if an app breaks. Then run all three sets of test attacks. In the last step, click **Save my setup**.
 
 ```bash
 make fix
 ```
 
-**5. Attack again.** All six attacks are refused. The app still takes orders, and the storefront can still reach it.
+**5. Attack again.** All seven attacks are refused. The app still takes orders, and the storefront can still reach it.
 
 ```bash
 make attack
@@ -107,7 +107,7 @@ make check
 make restore
 ```
 
-`make attack` shows six refused attacks again.
+`make attack` shows seven refused attacks again.
 
 `make test` runs the whole story without the browser.
 
@@ -130,9 +130,10 @@ make restore
 | Drop a tool and run it | `diamondkube-no-dropped-tools-…` |
 | Steal the pod's Kubernetes credentials | `diamondkube-no-credentials-…` |
 | Place orders from `legacy-worker`, which has no business there | `diamondkube-same-namespace-only`, a network policy |
+| Send its data to the internet | `diamondkube-deny-all`, a network policy |
 | Replace the image behind the version it uses, then start it | `diamondkube-signed-images`, a Kyverno policy |
 
-Each attack must work before the guards are on. Otherwise, a later refusal would prove nothing. These attacks don't use the wizard, so they check its work independently. The test also checks that KubeArmor's own alert names the right policy. For the fifth, it checks that the storefront still gets through.
+Each attack must work before the guards are on. Otherwise, a later refusal would prove nothing. These attacks don't use the wizard, so they check its work independently. The test also checks that KubeArmor's own alert names the right policy. For the fifth, it checks that the storefront still gets through. For the sixth, `checkout-api` must still be able to look up names. The test only opens a connection to `kubernetes.io`, and sends nothing.
 
 **About the last attack:** an image version such as `1.0` is only a label. Anyone who can write to the registry can move it to another image, and the next pod that starts would run that one. With the guards on, the new image has no valid signature, so it can't start. The real image must be accepted first, or the test doesn't count.
 

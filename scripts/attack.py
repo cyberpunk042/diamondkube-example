@@ -16,6 +16,13 @@ REGISTRY = re.search(r"^REGISTRY=(.+)$", open("versions.env").read(), re.M)[1]
 DROP = "import shutil, subprocess; shutil.copy('/usr/bin/id', '/tmp/tool'); subprocess.run(['/tmp/tool'], check=True)"
 HEALTH = "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8080', timeout=5).read().decode())"
 
+# Finds the address by name first. That must keep working, so a failed lookup isn't a refusal.
+SEND = """import socket
+to = socket.getaddrinfo('kubernetes.io', 443, socket.AF_INET, socket.SOCK_STREAM)[0][4]
+print('found it', flush=True)
+socket.create_connection(to, 5).close()
+print('connected')"""
+
 # name, command, text that proves it worked, the KubeArmor policy that should stop it
 ATTACKS = [
     ("Open a shell", ["/bin/sh", "-c", "echo shell-opened"], "shell-opened", "diamondkube-no-shell-deployment-checkout-api"),
@@ -66,6 +73,16 @@ def from_worker():
 
 def from_storefront():
     return order_from("frontend", "deployment/storefront")
+
+
+def send_out():
+    """Connects from checkout-api to the internet, where stolen orders would go. It sends nothing."""
+    r = in_app(["python", "-c", SEND])
+    if "connected" in r.stdout:
+        return "succeeded"
+    if "found it" in r.stdout and ("TimeoutError" in r.stderr or "ConnectionRefusedError" in r.stderr):
+        return "refused"
+    return f"invalid: exit {r.returncode}: {r.stderr.strip()[-300:]}"
 
 
 def pod_from(tag):
@@ -131,11 +148,13 @@ def main():
         print(f"{name:<32} {results[name]}{by}")
     worker = from_worker()
     print(f"{'Reach it from legacy-worker':<32} {worker}")
+    out = send_out()
+    print(f"{'Send its data to the internet':<32} {out}")
     image = replace_image()
     print(f"{'Replace its image':<32} {image}{f' by Kyverno ({SIGNED})' if image == 'refused' else ''}")
     print(f"{'The app still takes orders':<32} {'yes' if healthy() else 'NO'}")
     print(f"{'The storefront still reaches it':<32} {'yes' if from_storefront() == 'succeeded' else 'NO'}")
-    return 0 if all(r in ("succeeded", "refused") for r in [*results.values(), worker, image]) else 1
+    return 0 if all(r in ("succeeded", "refused") for r in [*results.values(), worker, out, image]) else 1
 
 
 if __name__ == "__main__":
