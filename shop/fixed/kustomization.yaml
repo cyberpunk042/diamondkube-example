@@ -1,4 +1,4 @@
-# The same shop, with one small patch for each weak app.
+# The same shop, with one small patch for each weak app. The wizard wrote two of them.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources: [../base]

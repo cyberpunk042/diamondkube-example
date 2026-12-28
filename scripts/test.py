@@ -69,9 +69,14 @@ def shell_until(want):
     return got
 
 
+def without_comments(path):
+    return [line for line in open(path).read().splitlines() if not line.startswith("#")]
+
+
 def main():
-    if os.path.exists("ironkube.yaml"):
-        sys.exit("ironkube.yaml is from an earlier run. Move it away first.")
+    for old in ("ironkube.yaml", "ironkube-fixes"):
+        if os.path.exists(old):
+            sys.exit(f"{old} is from an earlier run. Move it away first.")
     print("# 1. The weak shop, with no guards")
     shop("base")
     results, _ = attack.run()
@@ -93,6 +98,16 @@ def main():
         check("legacy-worker and storefront keep their shell", {modes[a]["no-shell"] for a in ("legacy-worker", "storefront")} == {"Watch"}, modes)
         opened = {o["service"]: o["from"] for n in p["network"] for o in n["open"]}
         check("it keeps the storefront open to all, and checkout-api to the frontend only", opened == {"storefront": [], "checkout-api": ["frontend"]}, p["network"])
+
+        fixes = {f["name"]: f for f in w.post("fixes", BLOCK)[0]}
+        left = {name: f["left"] for name, f in fixes.items()}
+        check("the wizard's fixes leave only the signature and the node's files to a person",
+              left == {"legacy-worker": [], "checkout-api": ["signed-images"], "analytics-job": ["no-host-files"]}, fixes)
+        saved = w.post("save-fixes", {})[0]
+        for name in ("checkout-api", "legacy-worker"):
+            wrote, ours = without_comments(f"{saved['path']}/{saved['files'][fixes[name]['file']]}"), without_comments(f"shop/fixed/{name}.yaml")
+            check(f"it writes the same fix for {name} as the one in shop/fixed", wrote == ours, "\n".join(wrote))
+
         subprocess.run(["scripts/image.sh", "sign"], check=True)
         shop("fixed")
         p = w.plan()

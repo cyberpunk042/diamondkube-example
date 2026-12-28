@@ -1,12 +1,23 @@
-# Run as an ordinary user. It only writes to /tmp, so nothing else changes.
+# Written by IronKube-Wizard. Only this comment is ours.
+# It runs the app as an ordinary user, and gives it the one folder it was seen writing to.
 apiVersion: apps/v1
 kind: StatefulSet
-metadata: {name: legacy-worker, namespace: batch}
+metadata:
+  name: legacy-worker
+  namespace: batch
 spec:
   template:
     spec:
       containers:
-        - name: worker
-          securityContext: {runAsNonRoot: true, runAsUser: 10001, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true}
-          volumeMounts: [{name: tmp, mountPath: /tmp}]
-      volumes: [{name: tmp, emptyDir: {}}]
+      - name: worker
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 10001
+        volumeMounts:
+        - mountPath: /tmp
+          name: writable-tmp
+      volumes:
+      - emptyDir: {}
+        name: writable-tmp

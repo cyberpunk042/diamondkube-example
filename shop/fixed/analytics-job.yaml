@@ -1,3 +1,4 @@
+# Finished by hand, because the wizard can't know why an app uses the node's files.
 # It never needed the node's files: a container already sees the node's load in /proc/loadavg.
 apiVersion: batch/v1
 kind: CronJob

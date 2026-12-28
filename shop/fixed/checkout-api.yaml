@@ -1,12 +1,20 @@
-# Make its files read-only, and give it one folder it can write to.
+# Written by IronKube-Wizard. Only this comment is ours.
+# It makes the app's files read-only, and gives it the one folder it was seen writing to.
 apiVersion: apps/v1
 kind: Deployment
-metadata: {name: checkout-api, namespace: payments}
+metadata:
+  name: checkout-api
+  namespace: payments
 spec:
   template:
     spec:
       containers:
-        - name: api
-          securityContext: {readOnlyRootFilesystem: true}
-          volumeMounts: [{name: tmp, mountPath: /tmp}]
-      volumes: [{name: tmp, emptyDir: {}}]
+      - name: api
+        securityContext:
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /tmp
+          name: writable-tmp
+      volumes:
+      - emptyDir: {}
+        name: writable-tmp

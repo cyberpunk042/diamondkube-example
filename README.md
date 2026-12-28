@@ -11,7 +11,7 @@ A small shop on Kubernetes, attacked and then protected step by step. It shows h
 | [Kyverno](https://kyverno.io) | Before an app starts | Refuses unsafe settings, and images that nobody you trust has signed |
 | [KubeArmor](https://kubearmor.io) | While an app runs | Refuses unsafe actions inside the container |
 | [Network policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/) | When apps connect | Built into Kubernetes. Refuse connections between apps that shouldn't talk |
-| [IronKube-Wizard](https://github.com/cyberpunk042/ironkube-wizard) | When you set it up, and whenever you check | Shows what would break, creates all the policies, and proves they work. Later, tells you if any of that protection is gone |
+| [IronKube-Wizard](https://github.com/cyberpunk042/ironkube-wizard) | When you set it up, and whenever you check | Shows what would break, writes fixes for weak apps, creates all the policies, and proves they work. Later, tells you if any of that protection is gone |
 | [Nirmata agent](https://github.com/nirmata/kyverno-charts/tree/main/charts/nirmata-agent) | After a problem is found | Optional. Can open pull requests that fix problems |
 
 Neither Kyverno nor KubeArmor is enough alone. Kyverno can't see what happens inside a running container. KubeArmor doesn't check how an app is configured, or who built it. And neither stops one app from connecting to another here.
@@ -64,7 +64,12 @@ The preview shows three weak apps, and what each app would no longer be able to 
 make wizard
 ```
 
-**4. In a second terminal, apply the fixes.** This also signs the image of `checkout-api`. Preview again in the wizard: no app would be blocked. Now turn it on and run all three sets of test attacks. In the last step, click **Save my setup**.
+Click **Write the fixes**. The wizard looks inside the running apps, and writes a patch for each one:
+
+- **`checkout-api`** and **`legacy-worker`:** it saw that they only write to `/tmp`, so it makes everything else read-only. Its patches are the ones in [`shop/fixed`](shop/fixed).
+- **`analytics-job`:** it does most of the work, but leaves one thing to you. It can't know why the job uses the node's files.
+
+**4. In a second terminal, apply the fixes.** This uses the wizard's two patches and one that we finished by hand. It also signs the image of `checkout-api`. Click **Test my apps again**, or go back a step and preview again: no app would be blocked. Now turn it on and run all three sets of test attacks. In the last step, click **Save my setup**.
 
 ```bash
 make fix
@@ -110,10 +115,10 @@ make restore
 
 | App | Problem | Fix |
 |---|---|---|
-| `checkout-api` | Can change its own files | [Read-only files, plus one writable folder](shop/fixed/checkout-api.yaml) |
+| `checkout-api` | Can change its own files | [Read-only files, plus one writable folder](shop/fixed/checkout-api.yaml), written by the wizard |
 | | Nobody signed its image | [Signed with your own key](scripts/image.sh) |
-| `legacy-worker` | Runs as root | [Runs as an ordinary user](shop/fixed/legacy-worker.yaml) |
-| `analytics-job` | Uses the node's network and files, and an image with no fixed version | [It never needed them](shop/fixed/analytics-job.yaml) |
+| `legacy-worker` | Runs as root | [Runs as an ordinary user](shop/fixed/legacy-worker.yaml), written by the wizard |
+| `analytics-job` | Uses the node's network and files, and an image with no fixed version | [It never needed them](shop/fixed/analytics-job.yaml), finished by hand |
 | `storefront` | None | None needed |
 
 ## The live attacks
