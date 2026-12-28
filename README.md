@@ -64,7 +64,7 @@ The preview shows three weak apps, and what each app would no longer be able to 
 make wizard
 ```
 
-Click **Write the fixes**. The wizard looks inside the running apps, and writes a patch for each one:
+DiamondKube opens with your diamond: eight sides of the shop's protection, and what to do first. Click **Open the wizard**, and in step 4, click **Write the fixes**. The wizard looks inside the running apps, and writes a patch for each one:
 
 - **`checkout-api`** and **`legacy-worker`:** it saw that they only write to `/tmp`, so it makes everything else read-only. Its patches are the ones in [`shop/fixed`](shop/fixed).
 - **`analytics-job`:** it does most of the work, but leaves one thing to you. It can't know why the job uses the node's files.

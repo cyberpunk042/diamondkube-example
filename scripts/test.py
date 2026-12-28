@@ -69,6 +69,15 @@ def shell_until(want):
     return got
 
 
+def works(name, attempt):
+    """For connections that must work. A ready app can take a moment to be reachable by its service name."""
+    for _ in range(10):
+        if (result := attempt()) == "succeeded":
+            break
+        time.sleep(1)
+    check(name, result == "succeeded", result)
+
+
 def without_comments(path):
     return [line for line in open(path).read().splitlines() if not line.startswith("#")]
 
@@ -81,8 +90,8 @@ def main():
     shop("base")
     results, _ = attack.run()
     check("every attack works, so the later refusals mean something", set(results.values()) == {"succeeded"}, results)
-    check("legacy-worker can place orders, though it never should", attack.from_worker() == "succeeded", attack.from_worker())
-    check("so can the storefront", attack.from_storefront() == "succeeded", attack.from_storefront())
+    works("legacy-worker can place orders, though it never should", attack.from_worker)
+    works("so can the storefront", attack.from_storefront)
 
     check("someone can replace the image behind a version the shop uses", attack.replace_image() == "succeeded")
 
@@ -134,7 +143,7 @@ def main():
         check(f"  and KubeArmor reports {policy}", policy in blockers, blockers)
     check("the app still takes orders", attack.healthy())
     check("legacy-worker can't reach checkout-api any more", attack.from_worker() == "refused", attack.from_worker())
-    check("the storefront still can", attack.from_storefront() == "succeeded", attack.from_storefront())
+    works("the storefront still can", attack.from_storefront)
 
     image = attack.replace_image()
     check("the replaced image is refused, and the real one isn't", image == "refused", image)
