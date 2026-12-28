@@ -11,7 +11,7 @@ A small shop on Kubernetes, attacked and then protected step by step. It shows h
 | [Kyverno](https://kyverno.io) | Before an app starts | Refuses unsafe settings, and images that nobody you trust has signed |
 | [KubeArmor](https://kubearmor.io) | While an app runs | Refuses unsafe actions inside the container |
 | [Network policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/) | When apps connect | Built into Kubernetes. Refuse connections between apps that shouldn't talk |
-| [IronKube-Wizard](https://github.com/cyberpunk042/ironkube-wizard) | When you set it up | Shows what would break, creates all the policies, and proves they work |
+| [IronKube-Wizard](https://github.com/cyberpunk042/ironkube-wizard) | When you set it up, and whenever you check | Shows what would break, creates all the policies, and proves they work. Later, tells you if any of that protection is gone |
 | [Nirmata agent](https://github.com/nirmata/kyverno-charts/tree/main/charts/nirmata-agent) | After a problem is found | Optional. Can open pull requests that fix problems |
 
 Neither Kyverno nor KubeArmor is enough alone. Kyverno can't see what happens inside a running container. KubeArmor doesn't check how an app is configured, or who built it. And neither stops one app from connecting to another here.
@@ -64,7 +64,7 @@ The preview shows three weak apps, and what each app would no longer be able to 
 make wizard
 ```
 
-**4. In a second terminal, apply the fixes.** This also signs the image of `checkout-api`. Preview again in the wizard: no app would be blocked. Now turn it on and run all three sets of test attacks.
+**4. In a second terminal, apply the fixes.** This also signs the image of `checkout-api`. Preview again in the wizard: no app would be blocked. Now turn it on and run all three sets of test attacks. In the last step, click **Save my setup**.
 
 ```bash
 make fix
@@ -81,6 +81,28 @@ make attack
 ```bash
 make shop
 ```
+
+**7. Now a month passes.** Someone has trouble connecting to `checkout-api`, and deletes a network policy to get it working. Nothing breaks and nobody is told. But `legacy-worker` can place orders again:
+
+```bash
+kubectl delete networkpolicy -n payments ironkube-same-namespace-only
+```
+
+```bash
+make attack
+```
+
+**8. Check, and put it back.** The check compares the cluster with the setup you saved in step 4, and names the missing guard. It only reads, so you can run it every night. `make` calls it an error, because the check fails when protection is missing.
+
+```bash
+make check
+```
+
+```bash
+make restore
+```
+
+`make attack` shows six refused attacks again.
 
 `make test` runs the whole story without the browser.
 

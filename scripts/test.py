@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Runs the whole story on a cluster that has the stack, and checks every claim in the README."""
 import json
+import os
 import re
 import subprocess
 import sys
@@ -51,7 +52,25 @@ class Wizard:
         return self.post("plan", BLOCK)[0]
 
 
+def saved_check(*args):
+    """Runs the wizard's check against the file it saved."""
+    r = subprocess.run(["bin/ironkube-wizard", "check", *args], capture_output=True, text=True, timeout=300)
+    return r.returncode, r.stdout + r.stderr
+
+
+def worker_until(want):
+    """Network policies take a moment to work."""
+    for _ in range(15):
+        got = attack.from_worker()
+        if got == want:
+            break
+        time.sleep(2)
+    return got
+
+
 def main():
+    if os.path.exists("ironkube.yaml"):
+        sys.exit("ironkube.yaml is from an earlier run. Move it away first.")
     print("# 1. The weak shop, with no guards")
     shop("base")
     results, _ = attack.run()
@@ -88,6 +107,9 @@ def main():
         net = w.post("prove-network", {})[0]
         check("its own test connections are blocked", {x["outcome"] for x in net} <= {"blocked", "absent", "not-tested"}
               and any(x.get("app") == "checkout-api" and x["outcome"] == "blocked" for x in net), net)
+
+        saved = w.post("save", {})[0]
+        check("the wizard saves the setup", saved["path"] == os.path.abspath("ironkube.yaml") and os.path.exists("ironkube.yaml"), saved)
 
     print("# 3. The same attacks as before, from outside the wizard")
     results, blockers = attack.run()
@@ -127,6 +149,22 @@ def main():
     log = kubectl("logs", "-n", "data-eng", "job/check", check=False).stdout
     check("the fixed analytics job still does its work", r.returncode == 0 and re.match(r"\d+\.\d+ ", log), r.stderr + log)
     kubectl("delete", "job", "-n", "data-eng", "check")
+
+    print("# 5. A month later")
+    code, out = saved_check()
+    check("the check says it's still protected", code == 0 and "Still protected" in out and "TAKE NOTE" not in out, out)
+    kubectl("delete", "networkpolicy", "-n", "payments", "ironkube-same-namespace-only")
+    got = worker_until("succeeded")
+    check("someone deletes one policy, and legacy-worker can place orders again", got == "succeeded", got)
+    code, out = saved_check()
+    print("\n" + out)
+    check("the check notices, and names it", code == 1 and "ironkube-same-namespace-only is missing" in out and "1 protection you chose" in out, out)
+    code, out = saved_check("-restore")
+    check("one command puts it back", code == 0 and "Put back ironkube-same-namespace-only" in out and "Still protected" in out, out)
+    got = worker_until("refused")
+    check("and legacy-worker is refused again", got == "refused", got)
+    code, out = saved_check("-prove")
+    check("every test attack is stopped again", code == 0 and re.search(r"(\d+) of \1 test attacks were stopped", out), out)
 
     print(f"\n{failed} checks failed" if failed else "\nEvery check passed")
     return 1 if failed else 0
