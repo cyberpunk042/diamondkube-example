@@ -82,10 +82,10 @@ make attack
 make shop
 ```
 
-**7. Now a month passes.** Someone has trouble connecting to `checkout-api`, and deletes a network policy to get it working. Nothing breaks and nobody is told. But `legacy-worker` can place orders again:
+**7. Now a month passes.** Someone urgently needs a shell in `checkout-api`, deletes the policy that refuses it, and forgets to put it back. Nothing breaks and nobody is told. But the first attack works again:
 
 ```bash
-kubectl delete networkpolicy -n payments ironkube-same-namespace-only
+kubectl delete kubearmorpolicy -n payments ironkube-no-shell-deployment-checkout-api
 ```
 
 ```bash

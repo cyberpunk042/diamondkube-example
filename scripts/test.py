@@ -58,10 +58,11 @@ def saved_check(*args):
     return r.returncode, r.stdout + r.stderr
 
 
-def worker_until(want):
-    """Network policies take a moment to work."""
+def shell_until(want):
+    """KubeArmor needs a moment to notice a policy that came or went."""
+    _, command, proof, _ = attack.ATTACKS[0]
     for _ in range(15):
-        got = attack.from_worker()
+        got = attack.attack(command, proof)
         if got == want:
             break
         time.sleep(2)
@@ -153,16 +154,17 @@ def main():
     print("# 5. A month later")
     code, out = saved_check()
     check("the check says it's still protected", code == 0 and "Still protected" in out and "TAKE NOTE" not in out, out)
-    kubectl("delete", "networkpolicy", "-n", "payments", "ironkube-same-namespace-only")
-    got = worker_until("succeeded")
-    check("someone deletes one policy, and legacy-worker can place orders again", got == "succeeded", got)
+    policy = attack.ATTACKS[0][3]
+    kubectl("delete", "kubearmorpolicy", "-n", "payments", policy)
+    got = shell_until("succeeded")
+    check("someone deletes one policy, and the shell opens again", got == "succeeded", got)
     code, out = saved_check()
     print("\n" + out)
-    check("the check notices, and names it", code == 1 and "ironkube-same-namespace-only is missing" in out and "1 protection you chose" in out, out)
+    check("the check notices, and names it", code == 1 and f"{policy} is missing" in out and "1 protection you chose" in out, out)
     code, out = saved_check("-restore")
-    check("one command puts it back", code == 0 and "Put back ironkube-same-namespace-only" in out and "Still protected" in out, out)
-    got = worker_until("refused")
-    check("and legacy-worker is refused again", got == "refused", got)
+    check("one command puts it back", code == 0 and f"Put back {policy}" in out and "Still protected" in out, out)
+    got = shell_until("refused")
+    check("and the shell is refused again", got == "refused", got)
     code, out = saved_check("-prove")
     check("every test attack is stopped again", code == 0 and re.search(r"(\d+) of \1 test attacks were stopped", out), out)
 
