@@ -10,7 +10,8 @@ import urllib.request
 import attack
 from attack import kubectl
 
-BLOCK = {"profile": "Production", "strictness": "Enforce", "runtime": "Block", "network": "Separate", "auditNamespaces": []}
+BLOCK = {"profile": "Production", "strictness": "Enforce", "runtime": "Block", "network": "Separate", "auditNamespaces": [],
+         "images": "Known", "signedPlaces": [f"{attack.REGISTRY}/shop/"], "signKey": open("keys/cosign.pub").read()}
 failed = 0
 
 
@@ -58,23 +59,28 @@ def main():
     check("legacy-worker can place orders, though it never should", attack.from_worker() == "succeeded", attack.from_worker())
     check("so can the storefront", attack.from_storefront() == "succeeded", attack.from_storefront())
 
+    check("someone can replace the image behind a version the shop uses", attack.replace_image() == "succeeded")
+
     print("# 2. IronKube-Wizard shows the problems, then sets up Kyverno and KubeArmor")
     with Wizard() as w:
         p = w.plan()
         weak = sorted(r["name"] for r in p["results"] if r["blocked"])
         check("the wizard finds the three weak apps", weak == ["analytics-job", "checkout-api", "legacy-worker"], weak)
+        details = [f.get("detail", "") for r in p["results"] if r["name"] == "checkout-api" for f in r["findings"]]
+        check("it sees that nobody signed checkout-api", any("has no signature" in d for d in details), details)
         modes = {r["name"]: {g["guard"]: g["mode"] for g in r.get("runtime", [])} for r in p["results"]}
         check("it would guard checkout-api fully", set(modes["checkout-api"].values()) == {"Block"}, modes)
         check("legacy-worker and storefront keep their shell", {modes[a]["no-shell"] for a in ("legacy-worker", "storefront")} == {"Watch"}, modes)
         opened = {o["service"]: o["from"] for n in p["network"] for o in n["open"]}
         check("it keeps the storefront open to all, and checkout-api to the frontend only", opened == {"storefront": [], "checkout-api": ["frontend"]}, p["network"])
+        subprocess.run(["scripts/image.sh", "sign"], check=True)
         shop("fixed")
         p = w.plan()
         check("after the fixes, nothing would be blocked", p["blocked"] == 0 and p["reported"] == 0, p["results"])
         end = w.post("apply", {"choices": BLOCK, "digest": p["digest"]})[-1]
         check("the wizard turns everything on", end.get("done") and "error" not in end, end)
         outcomes = [x["outcome"] for x in w.post("prove", {})[0]]
-        check("all 7 unsafe pods are blocked", outcomes == ["blocked"] * 7, outcomes)
+        check("all 9 unsafe pods are blocked", outcomes == ["blocked"] * 9, outcomes)
         inside = w.post("prove-runtime", {})[0]
         check("the wizard's own attacks inside the apps are blocked", {x["app"] for x in inside} == {"checkout-api", "legacy-worker", "storefront"}
               and {x["outcome"] for x in inside} <= {"blocked", "absent"}, inside)
@@ -92,6 +98,9 @@ def main():
     check("legacy-worker can't reach checkout-api any more", attack.from_worker() == "refused", attack.from_worker())
     check("the storefront still can", attack.from_storefront() == "succeeded", attack.from_storefront())
 
+    image = attack.replace_image()
+    check("the replaced image is refused, and the real one isn't", image == "refused", image)
+
     print("# 4. Everything together")
     r = kubectl("apply", "-k", "shop/base", check=False)
     for app in ("checkout-api", "legacy-worker", "analytics-job"):
@@ -100,6 +109,8 @@ def main():
     live = json.loads(kubectl("get", "-n", "payments", "deployment/checkout-api", "-o", "json").stdout)
     security = live["spec"]["template"]["spec"]["containers"][0]["securityContext"]
     check("the fixed checkout-api is still the one running", security.get("readOnlyRootFilesystem") is True, security)
+    image = live["spec"]["template"]["spec"]["containers"][0]["image"]
+    check("and it's tied to the exact image that was checked", re.search(r"/shop/checkout-api:1\.0@sha256:[0-9a-f]{64}$", image), image)
     shop("fixed")
     kubectl("rollout", "restart", "-n", "payments", "deployment/checkout-api")
     shop("fixed")

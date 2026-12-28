@@ -3,6 +3,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . ./versions.env
+# Lets the node download images from the shop's own registry, which has no HTTPS.
+config=/etc/rancher/k3s/registries.yaml
+want="mirrors: {\"$REGISTRY\": {endpoint: [\"http://$REGISTRY\"]}}"
+if [ -e "$config" ] && [ "$(sudo cat "$config")" != "$want" ]; then
+  echo "$config already exists with other settings. Use a machine you can throw away."
+  exit 1
+fi
+sudo mkdir -p "$(dirname "$config")"
+echo "$want" | sudo tee "$config" >/dev/null
 script=$(mktemp)
 trap 'rm -f "$script"' EXIT
 curl -fsSL "https://raw.githubusercontent.com/k3s-io/k3s/${K3S_VERSION/+/%2B}/install.sh" -o "$script"

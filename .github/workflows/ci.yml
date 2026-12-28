@@ -28,7 +28,8 @@ jobs:
         run: |
           kubectl get pods -A -o wide
           kubectl get nodes --show-labels
-          kubectl get kubearmorpolicies,validatingpolicies -A
+          kubectl get kubearmorpolicies,validatingpolicies,imagevalidatingpolicies -A
+          kubectl logs -n kube-system deployment/registry --tail=20 || true
           kubectl get events -A --sort-by=.lastTimestamp | tail -40
           kubectl logs -n kubearmor -l kubearmor-app=kubearmor --tail=60 || true
           kubectl logs -n kubearmor deployment/kubearmor-relay --tail=20 || true

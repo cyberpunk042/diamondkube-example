@@ -8,13 +8,13 @@ A small shop on Kubernetes, attacked and then protected step by step. It shows h
 
 | Tool | When it acts | What it does here |
 |---|---|---|
-| [Kyverno](https://kyverno.io) | Before an app starts | Refuses unsafe settings |
+| [Kyverno](https://kyverno.io) | Before an app starts | Refuses unsafe settings, and images that nobody you trust has signed |
 | [KubeArmor](https://kubearmor.io) | While an app runs | Refuses unsafe actions inside the container |
 | [Network policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/) | When apps connect | Built into Kubernetes. Refuse connections between apps that shouldn't talk |
 | [IronKube-Wizard](https://github.com/cyberpunk042/ironkube-wizard) | When you set it up | Shows what would break, creates all the policies, and proves they work |
 | [Nirmata agent](https://github.com/nirmata/kyverno-charts/tree/main/charts/nirmata-agent) | After a problem is found | Optional. Can open pull requests that fix problems |
 
-Neither Kyverno nor KubeArmor is enough alone. Kyverno can't see what happens inside a running container. KubeArmor doesn't check how an app is configured. And neither stops one app from connecting to another here.
+Neither Kyverno nor KubeArmor is enough alone. Kyverno can't see what happens inside a running container. KubeArmor doesn't check how an app is configured, or who built it. And neither stops one app from connecting to another here.
 
 ```mermaid
 flowchart LR
@@ -23,7 +23,7 @@ flowchart LR
   wizard -- creates policies --> armor
   wizard -- creates policies --> net
   deploy([A new app version]) --> kyverno{Kyverno}
-  kyverno -- unsafe settings --> no1[Refused]
+  kyverno -- unsafe settings, or no signature --> no1[Refused]
   kyverno -- safe --> app[Running app]
   attacker([Someone inside the app]) --> armor{KubeArmor}
   armor -- unsafe action --> no2[Refused]
@@ -47,25 +47,30 @@ make cluster
 make stack shop
 ```
 
-**2. Attack it.** Once the shop is running, all five attacks succeed.
+**2. Attack it.** Once the shop is running, all six attacks succeed.
 
 ```bash
 make attack
 ```
 
-**3. Open the wizard.** Choose **Production**, **Block now**, **Block** and **Separate namespaces**. The preview shows three weak apps, and what each app would no longer be able to do while it runs. Don't turn it on yet.
+**3. Open the wizard.** Choose **Production**, **Block now**, **Block**, **Separate namespaces** and **Only known places**. Then:
+
+- Tick `10.43.0.50:5000/shop/`, the shop's own registry.
+- Paste the key from `keys/cosign.pub`. `make stack` made it for you.
+
+The preview shows three weak apps, and what each app would no longer be able to do while it runs. Don't turn it on yet.
 
 ```bash
 make wizard
 ```
 
-**4. In a second terminal, apply the fixes.** Preview again in the wizard: no app would be blocked. Now turn it on and run all three sets of test attacks.
+**4. In a second terminal, apply the fixes.** This also signs the image of `checkout-api`. Preview again in the wizard: no app would be blocked. Now turn it on and run all three sets of test attacks.
 
 ```bash
 make fix
 ```
 
-**5. Attack again.** All five attacks are refused. The app still takes orders, and the storefront can still reach it.
+**5. Attack again.** All six attacks are refused. The app still takes orders, and the storefront can still reach it.
 
 ```bash
 make attack
@@ -84,6 +89,7 @@ make shop
 | App | Problem | Fix |
 |---|---|---|
 | `checkout-api` | Can change its own files | [Read-only files, plus one writable folder](shop/fixed/checkout-api.yaml) |
+| | Nobody signed its image | [Signed with your own key](scripts/image.sh) |
 | `legacy-worker` | Runs as root | [Runs as an ordinary user](shop/fixed/legacy-worker.yaml) |
 | `analytics-job` | Uses the node's network and files, and an image with no fixed version | [It never needed them](shop/fixed/analytics-job.yaml) |
 | `storefront` | None | None needed |
@@ -97,8 +103,11 @@ make shop
 | Drop a tool and run it | `ironkube-no-dropped-tools-…` |
 | Steal the pod's Kubernetes credentials | `ironkube-no-credentials-…` |
 | Place orders from `legacy-worker`, which has no business there | `ironkube-same-namespace-only`, a network policy |
+| Replace the image behind the version it uses, then start it | `ironkube-signed-images`, a Kyverno policy |
 
-Each attack must work before the guards are on. Otherwise, a later refusal would prove nothing. These attacks don't use the wizard, so they check its work independently. The test also checks that KubeArmor's own alert names the right policy. For the last one, it checks that the storefront still gets through.
+Each attack must work before the guards are on. Otherwise, a later refusal would prove nothing. These attacks don't use the wizard, so they check its work independently. The test also checks that KubeArmor's own alert names the right policy. For the fifth, it checks that the storefront still gets through.
+
+**About the last attack:** an image version such as `1.0` is only a label. Anyone who can write to the registry can move it to another image, and the next pod that starts would run that one. With the guards on, the new image has no valid signature, so it can't start. The real image must be accepted first, or the test doesn't count.
 
 ## The Nirmata agent (optional)
 
@@ -110,6 +119,8 @@ This only starts the agent. It has nothing to do until you give it access to a G
 
 ## Limits
 
+- The shop's registry has no password and no HTTPS, so the attack has something to break into. The signing key has no password either. Don't do this for real.
+- A signature proves who built an image. It doesn't prove that the image is safe.
 - It is tested on a single k3s node on Ubuntu 24.04, where KubeArmor uses BPF LSM. Other setups may behave differently. Check yours with `make attack`.
 - Kubernetes stays at 1.37.2, because newer 1.37 releases [break KubeArmor's AppArmor mode](https://github.com/kubernetes/kubernetes/issues/143312).
 - `legacy-worker` and `storefront` keep their shell, because they start with one. `analytics-job` has no KubeArmor policy, because its pods have no labels. The wizard shows both.

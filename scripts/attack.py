@@ -5,11 +5,14 @@ Each attack must print its own proof to count as a success. It counts as refused
 system said "permission denied". Anything else is an invalid test, not a pass.
 """
 import json
+import re
 import subprocess
 import sys
 import time
 
 NS, APP = "payments", "deployment/checkout-api"
+SIGNED = "ironkube-signed-images"  # the Kyverno policy that checks signatures
+REGISTRY = re.search(r"^REGISTRY=(.+)$", open("versions.env").read(), re.M)[1]
 DROP = "import shutil, subprocess; shutil.copy('/usr/bin/id', '/tmp/tool'); subprocess.run(['/tmp/tool'], check=True)"
 HEALTH = "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8080', timeout=5).read().decode())"
 
@@ -22,8 +25,8 @@ ATTACKS = [
 ]
 
 
-def kubectl(*args, check=True):
-    r = subprocess.run(["kubectl", *args], capture_output=True, text=True, timeout=180)
+def kubectl(*args, check=True, stdin=None):
+    r = subprocess.run(["kubectl", *args], input=stdin, capture_output=True, text=True, timeout=180)
     if check and r.returncode:
         raise RuntimeError(f"kubectl {' '.join(args[:4])}: {r.stderr.strip()}")
     return r
@@ -65,6 +68,35 @@ def from_storefront():
     return order_from("frontend", "deployment/storefront")
 
 
+def pod_from(tag):
+    """A pod that follows every other rule, so only its image can get it refused."""
+    return json.dumps({
+        "apiVersion": "v1", "kind": "Pod", "metadata": {"name": "replaced", "namespace": NS},
+        "spec": {"restartPolicy": "Never", "containers": [{
+            "name": "api", "image": f"{REGISTRY}/shop/checkout-api:{tag}", "imagePullPolicy": "Always",
+            "command": ["python", "/app/app.py"],
+            "securityContext": {"runAsNonRoot": True, "runAsUser": 10001, "allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True}}]}})
+
+
+def replace_image():
+    """Puts another image behind the version the shop uses, then starts it."""
+    # If the real image is refused too, a refusal of the other one would prove nothing.
+    r = kubectl("create", "--dry-run=server", "-f", "-", check=False, stdin=pod_from("real"))
+    if r.returncode:
+        return f"invalid: the real image is refused too: {r.stderr.strip()[-300:]}"
+    subprocess.run(["scripts/image.sh", "replace"], check=True, capture_output=True)
+    try:
+        r = kubectl("create", "-f", "-", check=False, stdin=pod_from("1.0"))
+        if r.returncode:
+            return "refused" if SIGNED in r.stderr else f"invalid: {r.stderr.strip()[-300:]}"
+        kubectl("wait", "-n", NS, "pod/replaced", "--for=jsonpath={.status.phase}=Succeeded", "--timeout=60s", check=False)
+        log = kubectl("logs", "-n", NS, "replaced", check=False)
+        return "succeeded" if "not the app you built" in log.stdout else f"invalid: {log.stderr.strip()[-300:]}"
+    finally:
+        subprocess.run(["scripts/image.sh", "restore"], check=True, capture_output=True)
+        kubectl("delete", "pod", "-n", NS, "replaced", "--ignore-not-found")
+
+
 def alerts(since):
     """Names of the KubeArmor policies that blocked something in the last `since` seconds."""
     out = kubectl("logs", "-n", "kubearmor", "deployment/kubearmor-relay", f"--since={since}s").stdout
@@ -99,9 +131,11 @@ def main():
         print(f"{name:<32} {results[name]}{by}")
     worker = from_worker()
     print(f"{'Reach it from legacy-worker':<32} {worker}")
+    image = replace_image()
+    print(f"{'Replace its image':<32} {image}{f' by Kyverno ({SIGNED})' if image == 'refused' else ''}")
     print(f"{'The app still takes orders':<32} {'yes' if healthy() else 'NO'}")
     print(f"{'The storefront still reaches it':<32} {'yes' if from_storefront() == 'succeeded' else 'NO'}")
-    return 0 if all(r in ("succeeded", "refused") for r in [*results.values(), worker]) else 1
+    return 0 if all(r in ("succeeded", "refused") for r in [*results.values(), worker, image]) else 1
 
 
 if __name__ == "__main__":
