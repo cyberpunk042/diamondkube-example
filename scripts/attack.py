@@ -15,10 +15,10 @@ HEALTH = "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:
 
 # name, command, text that proves it worked, the KubeArmor policy that should stop it
 ATTACKS = [
-    ("Open a shell", ["/bin/sh", "-c", "echo shell-opened"], "shell-opened", "checkout-no-shell"),
-    ("Run the package manager", ["/usr/bin/apt-get", "--version"], "apt ", "checkout-no-package-manager"),
-    ("Drop a tool and run it", ["python", "-c", DROP], "uid=", "checkout-no-dropped-tools"),
-    ("Steal the pod's credentials", ["cat", "/var/run/secrets/kubernetes.io/serviceaccount/token"], "eyJ", "checkout-no-credentials"),
+    ("Open a shell", ["/bin/sh", "-c", "echo shell-opened"], "shell-opened", "ironkube-no-shell-deployment-checkout-api"),
+    ("Run the package manager", ["/usr/bin/apt-get", "--version"], "apt ", "ironkube-no-package-managers-deployment-checkout-api"),
+    ("Drop a tool and run it", ["python", "-c", DROP], "uid=", "ironkube-no-dropped-tools-deployment-checkout-api"),
+    ("Steal the pod's credentials", ["cat", "/var/run/secrets/kubernetes.io/serviceaccount/token"], "eyJ", "ironkube-no-credentials-deployment-checkout-api"),
 ]
 
 

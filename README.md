@@ -10,7 +10,7 @@ A small shop on Kubernetes, attacked and then protected step by step. It shows h
 |---|---|---|
 | [Kyverno](https://kyverno.io) | Before an app starts | Refuses unsafe settings |
 | [KubeArmor](https://kubearmor.io) | While an app runs | Refuses unsafe actions inside the container |
-| [IronKube-Wizard](https://github.com/cyberpunk042/ironkube-wizard) | When you set it up | Shows what would break, creates the Kyverno policies, and proves they work |
+| [IronKube-Wizard](https://github.com/cyberpunk042/ironkube-wizard) | When you set it up | Shows what would break, creates the Kyverno and KubeArmor policies, and proves they work |
 | [Nirmata agent](https://github.com/nirmata/kyverno-charts/tree/main/charts/nirmata-agent) | After a problem is found | Optional. Can open pull requests that fix problems |
 
 Neither Kyverno nor KubeArmor is enough alone. Kyverno can't see what happens inside a running container. KubeArmor doesn't check how an app is configured.
@@ -19,6 +19,7 @@ Neither Kyverno nor KubeArmor is enough alone. Kyverno can't see what happens in
 flowchart LR
   you([You]) --> wizard[IronKube-Wizard]
   wizard -- creates policies --> kyverno
+  wizard -- creates policies --> armor
   deploy([A new app version]) --> kyverno{Kyverno}
   kyverno -- unsafe settings --> no1[Refused]
   kyverno -- safe --> app[Running app]
@@ -47,22 +48,22 @@ make stack shop
 make attack
 ```
 
-**3. Guard the running app with KubeArmor, then attack again.** Now all four are refused, and the app still takes orders.
-
-```bash
-make guard attack
-```
-
-**4. Open the wizard.** Choose **Production** and **Block now**. The preview shows three weak apps. Don't turn the rules on yet.
+**3. Open the wizard.** Choose **Production**, **Block now** and **Block**. The preview shows three weak apps, and what each app would no longer be able to do while it runs. Don't turn it on yet.
 
 ```bash
 make wizard
 ```
 
-**5. In a second terminal, apply the fixes.** Preview again in the wizard: nothing would be blocked. Now turn the rules on and run the test attacks.
+**4. In a second terminal, apply the fixes.** Preview again in the wizard: no app would be blocked. Now turn it on and run both sets of test attacks.
 
 ```bash
 make fix
+```
+
+**5. Attack again.** All four attacks are refused, and the app still takes orders.
+
+```bash
+make attack
 ```
 
 **6. Try to bring the weak version back.** Kyverno refuses it.
@@ -86,12 +87,12 @@ make shop
 
 | Attack on `checkout-api` | KubeArmor policy that stops it |
 |---|---|
-| Open a shell | `checkout-no-shell` |
-| Run the package manager | `checkout-no-package-manager` |
-| Drop a tool and run it | `checkout-no-dropped-tools` |
-| Steal the pod's Kubernetes credentials | `checkout-no-credentials` |
+| Open a shell | `ironkube-no-shell-…` |
+| Run the package manager | `ironkube-no-package-managers-…` |
+| Drop a tool and run it | `ironkube-no-dropped-tools-…` |
+| Steal the pod's Kubernetes credentials | `ironkube-no-credentials-…` |
 
-Each attack must work before the guards are on. Otherwise, a later refusal would prove nothing. The test also checks that KubeArmor's own alert names the right policy.
+Each attack must work before the guards are on. Otherwise, a later refusal would prove nothing. These attacks don't use the wizard, so they check its work independently. The test also checks that KubeArmor's own alert names the right policy.
 
 ## The Nirmata agent (optional)
 
@@ -105,7 +106,8 @@ This only starts the agent. It has nothing to do until you give it access to a G
 
 - It is tested on a single k3s node on Ubuntu 24.04, where KubeArmor uses BPF LSM. Other setups may behave differently. Check yours with `make attack`.
 - Kubernetes stays at 1.37.2, because newer 1.37 releases [break KubeArmor's AppArmor mode](https://github.com/kubernetes/kubernetes/issues/143312).
-- KubeArmor guards only `checkout-api`. Its policies list what is forbidden, so an attack that isn't listed can still work. For example, someone could still run Python code inside the app.
+- `legacy-worker` and `storefront` keep their shell, because they start with one. `analytics-job` has no KubeArmor policy, because its pods have no labels. The wizard shows both.
+- KubeArmor's policies list what is forbidden, so an attack that isn't listed can still work. For example, someone could still run Python code inside the app.
 - `checkout-api` doesn't need Kubernetes credentials. A real app like this should also set `automountServiceAccountToken: false`. They stay here so the attack has something to steal.
 - KubeArmor's logs go to the relay's output so the test can read them. A real setup would send them to your log system.
 

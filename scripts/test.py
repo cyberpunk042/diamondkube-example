@@ -10,7 +10,7 @@ import urllib.request
 import attack
 from attack import kubectl
 
-BLOCK = {"profile": "Production", "strictness": "Enforce", "auditNamespaces": []}
+BLOCK = {"profile": "Production", "strictness": "Enforce", "runtime": "Block", "auditNamespaces": []}
 failed = 0
 
 
@@ -56,30 +56,31 @@ def main():
     results, _ = attack.run()
     check("every attack works, so the later refusals mean something", set(results.values()) == {"succeeded"}, results)
 
-    print("# 2. KubeArmor guards the running app")
-    kubectl("apply", "-f", "runtime/")
-    for _ in range(30):
-        results, blockers = attack.run()
-        if set(results.values()) == {"refused"}:
-            break
-        time.sleep(2)
-    for name, _, _, policy in attack.ATTACKS:
-        check(f"{name}: refused", results[name] == "refused", results[name])
-        check(f"  and KubeArmor reports {policy}", policy in blockers, blockers)
-    check("the app still takes orders", attack.healthy())
-
-    print("# 3. IronKube-Wizard and Kyverno guard what may start")
+    print("# 2. IronKube-Wizard shows the problems, then sets up Kyverno and KubeArmor")
     with Wizard() as w:
         p = w.plan()
         weak = sorted(r["name"] for r in p["results"] if r["blocked"])
         check("the wizard finds the three weak apps", weak == ["analytics-job", "checkout-api", "legacy-worker"], weak)
+        modes = {r["name"]: {g["guard"]: g["mode"] for g in r.get("runtime", [])} for r in p["results"]}
+        check("it would guard checkout-api fully", set(modes["checkout-api"].values()) == {"Block"}, modes)
+        check("legacy-worker and storefront keep their shell", {modes[a]["no-shell"] for a in ("legacy-worker", "storefront")} == {"Watch"}, modes)
         shop("fixed")
         p = w.plan()
         check("after the fixes, nothing would be blocked", p["blocked"] == 0 and p["reported"] == 0, p["results"])
         end = w.post("apply", {"choices": BLOCK, "digest": p["digest"]})[-1]
-        check("the wizard turns the rules on", end.get("done") and "error" not in end, end)
-        outcomes = [x["outcome"] for x in w.post("prove", {})[0] if x.get("rule")]
+        check("the wizard turns everything on", end.get("done") and "error" not in end, end)
+        outcomes = [x["outcome"] for x in w.post("prove", {})[0]]
         check("all 7 unsafe pods are blocked", outcomes == ["blocked"] * 7, outcomes)
+        inside = w.post("prove-runtime", {})[0]
+        check("the wizard's own attacks inside the apps are blocked", {x["app"] for x in inside} == {"checkout-api", "legacy-worker", "storefront"}
+              and {x["outcome"] for x in inside} <= {"blocked", "absent"}, inside)
+
+    print("# 3. The same attacks as before, from outside the wizard")
+    results, blockers = attack.run()
+    for name, _, _, policy in attack.ATTACKS:
+        check(f"{name}: refused", results[name] == "refused", results[name])
+        check(f"  and KubeArmor reports {policy}", policy in blockers, blockers)
+    check("the app still takes orders", attack.healthy())
 
     print("# 4. Everything together")
     r = kubectl("apply", "-k", "shop/base", check=False)
