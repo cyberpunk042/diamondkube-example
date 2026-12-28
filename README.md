@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/cyberpunk042/ironkube-example/actions/workflows/ci.yml/badge.svg)](https://github.com/cyberpunk042/ironkube-example/actions/workflows/ci.yml)
 
-A small shop on Kubernetes, attacked and then protected step by step. It shows how four tools work together, and every claim on this page about blocking an attack is tested on a real cluster for each change.
+A small shop on Kubernetes, attacked and then protected step by step. It shows how five parts work together, and every claim on this page about blocking an attack is tested on a real cluster for each change.
 
 ## Who does what
 
@@ -10,22 +10,27 @@ A small shop on Kubernetes, attacked and then protected step by step. It shows h
 |---|---|---|
 | [Kyverno](https://kyverno.io) | Before an app starts | Refuses unsafe settings |
 | [KubeArmor](https://kubearmor.io) | While an app runs | Refuses unsafe actions inside the container |
-| [IronKube-Wizard](https://github.com/cyberpunk042/ironkube-wizard) | When you set it up | Shows what would break, creates the Kyverno and KubeArmor policies, and proves they work |
+| [Network policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/) | When apps connect | Built into Kubernetes. Refuse connections between apps that shouldn't talk |
+| [IronKube-Wizard](https://github.com/cyberpunk042/ironkube-wizard) | When you set it up | Shows what would break, creates all the policies, and proves they work |
 | [Nirmata agent](https://github.com/nirmata/kyverno-charts/tree/main/charts/nirmata-agent) | After a problem is found | Optional. Can open pull requests that fix problems |
 
-Neither Kyverno nor KubeArmor is enough alone. Kyverno can't see what happens inside a running container. KubeArmor doesn't check how an app is configured.
+Neither Kyverno nor KubeArmor is enough alone. Kyverno can't see what happens inside a running container. KubeArmor doesn't check how an app is configured. And neither stops one app from connecting to another here.
 
 ```mermaid
 flowchart LR
   you([You]) --> wizard[IronKube-Wizard]
   wizard -- creates policies --> kyverno
   wizard -- creates policies --> armor
+  wizard -- creates policies --> net
   deploy([A new app version]) --> kyverno{Kyverno}
   kyverno -- unsafe settings --> no1[Refused]
   kyverno -- safe --> app[Running app]
   attacker([Someone inside the app]) --> armor{KubeArmor}
   armor -- unsafe action --> no2[Refused]
   app --- armor
+  other([Another app, taken over]) --> net{Network policies}
+  net -- not its business --> no3[Refused]
+  net -- storefront --> app
 ```
 
 ## Try it
@@ -42,25 +47,25 @@ make cluster
 make stack shop
 ```
 
-**2. Attack it.** Once the shop is running, all four attacks succeed.
+**2. Attack it.** Once the shop is running, all five attacks succeed.
 
 ```bash
 make attack
 ```
 
-**3. Open the wizard.** Choose **Production**, **Block now** and **Block**. The preview shows three weak apps, and what each app would no longer be able to do while it runs. Don't turn it on yet.
+**3. Open the wizard.** Choose **Production**, **Block now**, **Block** and **Separate namespaces**. The preview shows three weak apps, and what each app would no longer be able to do while it runs. Don't turn it on yet.
 
 ```bash
 make wizard
 ```
 
-**4. In a second terminal, apply the fixes.** Preview again in the wizard: no app would be blocked. Now turn it on and run both sets of test attacks.
+**4. In a second terminal, apply the fixes.** Preview again in the wizard: no app would be blocked. Now turn it on and run all three sets of test attacks.
 
 ```bash
 make fix
 ```
 
-**5. Attack again.** All four attacks are refused, and the app still takes orders.
+**5. Attack again.** All five attacks are refused. The app still takes orders, and the storefront can still reach it.
 
 ```bash
 make attack
@@ -85,14 +90,15 @@ make shop
 
 ## The live attacks
 
-| Attack on `checkout-api` | KubeArmor policy that stops it |
+| Attack on `checkout-api` | Policy that stops it |
 |---|---|
 | Open a shell | `ironkube-no-shell-…` |
 | Run the package manager | `ironkube-no-package-managers-…` |
 | Drop a tool and run it | `ironkube-no-dropped-tools-…` |
 | Steal the pod's Kubernetes credentials | `ironkube-no-credentials-…` |
+| Place orders from `legacy-worker`, which has no business there | `ironkube-same-namespace-only`, a network policy |
 
-Each attack must work before the guards are on. Otherwise, a later refusal would prove nothing. These attacks don't use the wizard, so they check its work independently. The test also checks that KubeArmor's own alert names the right policy.
+Each attack must work before the guards are on. Otherwise, a later refusal would prove nothing. These attacks don't use the wizard, so they check its work independently. The test also checks that KubeArmor's own alert names the right policy. For the last one, it checks that the storefront still gets through.
 
 ## The Nirmata agent (optional)
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Attacks the running checkout-api, as someone who broke into it would.
+"""Attacks the running shop, as someone who broke into one of its apps would.
 
 Each attack must print its own proof to count as a success. It counts as refused only if the
 system said "permission denied". Anything else is an invalid test, not a pass.
@@ -47,6 +47,24 @@ def attack(command, proof):
     return f"invalid: exit {r.returncode}: {r.stderr.strip()[-300:]}"
 
 
+def order_from(ns, app):
+    """Places an order at checkout-api from another app, over the cluster's network."""
+    r = kubectl("exec", "-n", ns, app, "--", "wget", "-T", "3", "-q", "-O", "-", "http://checkout-api.payments", check=False)
+    if "order accepted" in r.stdout:
+        return "succeeded"
+    if any(s in r.stderr.lower() for s in ("timed out", "can't connect", "connection refused")):
+        return "refused"
+    return f"invalid: exit {r.returncode}: {r.stderr.strip()[-300:]}"
+
+
+def from_worker():
+    return order_from("batch", "statefulset/legacy-worker")
+
+
+def from_storefront():
+    return order_from("frontend", "deployment/storefront")
+
+
 def alerts(since):
     """Names of the KubeArmor policies that blocked something in the last `since` seconds."""
     out = kubectl("logs", "-n", "kubearmor", "deployment/kubearmor-relay", f"--since={since}s").stdout
@@ -78,9 +96,12 @@ def main():
     results, blockers = run()
     for name, _, _, policy in ATTACKS:
         by = f" by KubeArmor ({policy})" if results[name] == "refused" and policy in blockers else ""
-        print(f"{name:<30} {results[name]}{by}")
-    print(f"{'The app still takes orders':<30} {'yes' if healthy() else 'NO'}")
-    return 0 if all(r in ("succeeded", "refused") for r in results.values()) else 1
+        print(f"{name:<32} {results[name]}{by}")
+    worker = from_worker()
+    print(f"{'Reach it from legacy-worker':<32} {worker}")
+    print(f"{'The app still takes orders':<32} {'yes' if healthy() else 'NO'}")
+    print(f"{'The storefront still reaches it':<32} {'yes' if from_storefront() == 'succeeded' else 'NO'}")
+    return 0 if all(r in ("succeeded", "refused") for r in [*results.values(), worker]) else 1
 
 
 if __name__ == "__main__":
