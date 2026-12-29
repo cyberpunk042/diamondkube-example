@@ -108,9 +108,18 @@ class Team(BaseHTTPRequestHandler):
 
 def turn_on(w, what):
     """Previews the choices, checks that nothing would break, and turns them on."""
-    p = w.post("plan", ZERO)[0]
+    for _ in range(6):
+        p = w.post("plan", ZERO)[0]
+        end = w.post("apply", {"choices": ZERO, "digest": p["digest"]})
+        # DiamondKube refuses to act on an old preview. The scanner's jobs come and go, so that happens here.
+        if "Preview again" not in end[-1].get("error", ""):
+            break
+        time.sleep(5)
     check(f"{what}: nothing would be blocked", p["blocked"] == 0 and p["reported"] == 0, json.dumps([r for r in p["results"] if r["findings"]], indent=1))
-    end = w.post("apply", {"choices": ZERO, "digest": p["digest"]})
+    still = {n["namespace"]: n.get("separateWhy") or n.get("denyWhy") for n in p["network"] if not (n["separate"] and n["deny"])}
+    check(f"{what}: every namespace closes", not still, still)
+    still = {m["namespace"]: m.get("encryptWhy") or m.get("limitWhy") for m in p["mesh"] if not (m["encrypt"] and m["limit"])}
+    check(f"{what}: every namespace only accepts known callers", not still, still)
     check(f"{what}: it's on, and every app still works", end[-1].get("done") and "error" not in end[-1], end)
     return p
 
@@ -159,14 +168,20 @@ def main():
 
         # It gets a namespace of its own, which needs the same rules as the others.
         s = w.post("watcher", WATCHER)[0]
-        check("the watcher runs, and Prometheus passes on what it finds", s.get("running") and s["prometheus"]["found"], s)
+        for _ in range(30):  # its first check
+            if s["running"]:
+                break
+            time.sleep(5)
+            s = w.get("watcher")
+        check("the watcher runs, and Prometheus passes on what it finds", s["running"] and s["prometheus"]["found"] and s["prometheus"]["routed"], s)
         kubectl("label", "namespace", "diamondkube", "istio.io/dataplane-mode=ambient")
         turn_on(w, "the watcher too")
         w.post("save", {})
-        s = w.post("watcher", WATCHER)[0]  # so that it compares with the newest setup
+        w.post("watcher", WATCHER)  # so that it compares with the newest setup
 
         outcomes = {x["rule"]: x["outcome"] for x in w.post("prove", {})[0]}
-        check("every unsafe pod is refused", set(outcomes.values()) == {"blocked"}, outcomes)
+        # Kyverno's standard policies refuse some of them first.
+        check("every unsafe pod is refused", set(outcomes.values()) <= {"blocked", "blocked-by-other"}, outcomes)
         net = w.post("prove-network", {})[0]
         check("its own test connections are refused", {x["outcome"] for x in net} <= {"blocked", "absent", "not-tested"} and any(x["outcome"] == "blocked" for x in net),
               [x for x in net if x["outcome"] not in ("blocked", "absent", "not-tested")])
@@ -193,7 +208,8 @@ def main():
     check("checkout-api can't connect to the internet", got == "refused", got)
     works("the storefront still reaches checkout-api", attack.from_storefront)
     works("customers still get in", customer)
-    check("the replaced image is refused, and the real one isn't", attack.replace_image() == "refused")
+    got = attack.replace_image()
+    check("the replaced image is refused, and the real one isn't", got == "refused", got)
 
     print("# 5. Life goes on")
     for ns, x in (("kube-system", "deployment/coredns"), ("istio-system", "deployment/istiod"), ("kubearmor", "deployment/kubearmor-relay"), ("payments", "deployment/checkout-api"),

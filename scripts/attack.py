@@ -89,10 +89,11 @@ def pod_from(tag):
     """A pod that follows every other rule, so only its image can get it refused."""
     return json.dumps({
         "apiVersion": "v1", "kind": "Pod", "metadata": {"name": "replaced", "namespace": NS},
-        "spec": {"restartPolicy": "Never", "containers": [{
+        "spec": {"restartPolicy": "Never", "securityContext": {"seccompProfile": {"type": "RuntimeDefault"}}, "containers": [{
             "name": "api", "image": f"{REGISTRY}/shop/checkout-api:{tag}", "imagePullPolicy": "Always",
             "command": ["python", "/app/app.py"],
-            "securityContext": {"runAsNonRoot": True, "runAsUser": 10001, "allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True}}]}})
+            "securityContext": {"runAsNonRoot": True, "runAsUser": 10001, "allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True,
+                                "capabilities": {"drop": ["ALL"]}}}]}})
 
 
 def replace_image():
