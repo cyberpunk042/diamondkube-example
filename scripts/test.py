@@ -253,12 +253,6 @@ def main():
             break
         time.sleep(2)
     check("and its new pods are guarded too", set(results.values()) == {"refused"}, results)
-    kubectl("create", "job", "-n", "data-eng", "--from=cronjob/analytics-job", "check")
-    r = kubectl("wait", "-n", "data-eng", "--for=condition=complete", "job/check", "--timeout=60s", check=False)
-    log = kubectl("logs", "-n", "data-eng", "job/check", check=False).stdout
-    check("the fixed analytics job still does its work", r.returncode == 0 and re.match(r"\d+\.\d+ ", log), r.stderr + log)
-    kubectl("delete", "job", "-n", "data-eng", "check")
-
     # The restart made a new version of the app, so the scanner has to look at it again.
     # KubeArmor and the closed network must not get in its way.
     pod = json.loads(kubectl("get", "pods", "-n", "payments", "-l", "app=checkout-api", "--sort-by=.metadata.creationTimestamp", "-o", "json").stdout)["items"][-1]
@@ -269,6 +263,11 @@ def main():
             break
         time.sleep(3)
     check("under all these rules, the scanner still works", version in reports, f"{version} isn't in {reports}")
+    kubectl("create", "job", "-n", "data-eng", "--from=cronjob/analytics-job", "check")
+    r = kubectl("wait", "-n", "data-eng", "--for=condition=complete", "job/check", "--timeout=60s", check=False)
+    log = kubectl("logs", "-n", "data-eng", "job/check", check=False).stdout
+    check("the fixed analytics job still does its work", r.returncode == 0 and re.match(r"\d+\.\d+ ", log), r.stderr + log)
+    kubectl("delete", "job", "-n", "data-eng", "check")
 
     print("# 5. A month later")
     code, out = saved_check()

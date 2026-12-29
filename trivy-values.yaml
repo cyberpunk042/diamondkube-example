@@ -9,6 +9,7 @@ podSecurityContext: {runAsNonRoot: true, runAsUser: 10000}
 trivyOperator:
   scanJobPodTemplatePodSecurityContext: {runAsNonRoot: true, runAsUser: 10000, runAsGroup: 10000}
 operator:
+  scanJobsConcurrentLimit: 3
   accessGlobalSecretsAndServiceAccount: false
   configAuditScannerEnabled: false
   rbacAssessmentScannerEnabled: false
