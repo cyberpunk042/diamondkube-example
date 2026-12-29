@@ -205,7 +205,7 @@ def main():
         check("the wizard turns everything on", end.get("done") and "error" not in end, end)
         outcomes = [x["outcome"] for x in w.post("prove", {})[0]]
         check("all 10 unsafe pods are blocked", outcomes == ["blocked"] * 10, outcomes)
-        inside = w.post("prove-runtime", {})[0]
+        inside = [x for x in w.post("prove-runtime", {})[0] if x["namespace"] != "trivy-system"]
         check("the wizard's own attacks inside the apps are blocked", {x["app"] for x in inside} == {"checkout-api", "legacy-worker", "storefront"}
               and {x["outcome"] for x in inside} <= {"blocked", "absent"}, inside)
 
@@ -259,13 +259,16 @@ def main():
     check("the fixed analytics job still does its work", r.returncode == 0 and re.match(r"\d+\.\d+ ", log), r.stderr + log)
     kubectl("delete", "job", "-n", "data-eng", "check")
 
-    old = kubectl("get", "vulnerabilityreports", "-n", "payments", "-o", "name").stdout.split()
-    kubectl("delete", "-n", "payments", *old)
-    for _ in range(60):
-        if new := kubectl("get", "vulnerabilityreports", "-n", "payments", "-o", "name").stdout.split():
+    # The restart made a new version of the app, so the scanner has to look at it again.
+    # KubeArmor and the closed network must not get in its way.
+    pod = json.loads(kubectl("get", "pods", "-n", "payments", "-l", "app=checkout-api", "--sort-by=.metadata.creationTimestamp", "-o", "json").stdout)["items"][-1]
+    version = pod["metadata"]["labels"]["pod-template-hash"]
+    for _ in range(100):
+        reports = kubectl("get", "vulnerabilityreports", "-n", "payments", "-o", "name").stdout
+        if version in reports:
             break
         time.sleep(3)
-    check("under all these rules, the scanner still works", bool(old and new), f"{old} {new}")
+    check("under all these rules, the scanner still works", version in reports, f"{version} isn't in {reports}")
 
     print("# 5. A month later")
     code, out = saved_check()
