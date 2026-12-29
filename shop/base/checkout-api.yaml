@@ -17,7 +17,7 @@ spec:
       terminationGracePeriodSeconds: 1
       containers:
         - name: api
-          image: 10.43.0.50:5000/shop/checkout-api:1.0
+          image: 10.99.0.50:5000/shop/checkout-api:1.0
           # Otherwise the node keeps using whatever it downloaded first, such as an attacker's copy.
           imagePullPolicy: Always
           command: [python, -u, /app/app.py]

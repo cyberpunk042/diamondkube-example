@@ -1,0 +1,17 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: storefront, namespace: frontend}
+spec:
+  template:
+    spec:
+      serviceAccountName: storefront
+      automountServiceAccountToken: false
+      containers:
+        - name: web
+          image: 10.99.0.50:5000/shop/storefront:1.25.5-alpine
+          command: [nginx, -g, "daemon off;"] # the image would start with a shell script
+---
+apiVersion: v1
+kind: Service
+metadata: {name: storefront, namespace: frontend}
+spec: {type: ClusterIP}

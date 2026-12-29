@@ -1,0 +1,16 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: analytics-job, namespace: data-eng}
+spec:
+  jobTemplate:
+    spec:
+      template:
+        metadata: {labels: {app: analytics-job}} # KubeArmor and the network find a pod by its labels
+        spec:
+          serviceAccountName: analytics-job
+          automountServiceAccountToken: false
+          securityContext: {seccompProfile: {type: RuntimeDefault}}
+          containers:
+            - name: collect
+              image: 10.99.0.50:5000/shop/busybox:1.38.0
+              securityContext: {capabilities: {drop: [ALL]}}

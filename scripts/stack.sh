@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs Kyverno, KubeArmor, Trivy Operator and a registry, with every version fixed.
+# Installs Kyverno, KubeArmor and Trivy Operator, and starts the shop's registry, with every version fixed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . ./versions.env
@@ -30,6 +30,5 @@ helm upgrade --install trivy-operator trivy-operator --repo https://aquasecurity
   --version "$TRIVY_OPERATOR_CHART" --namespace trivy-system --create-namespace --wait --timeout 5m --values trivy-values.yaml
 
 echo "Starting the shop's registry, and putting its own image there…"
-kubectl apply -f registry/registry.yaml
-kubectl rollout status deployment/registry -n kube-system --timeout=3m
+./scripts/registry.sh
 ./scripts/image.sh build

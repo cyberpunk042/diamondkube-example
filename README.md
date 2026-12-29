@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/cyberpunk042/diamondkube-example/actions/workflows/ci.yml/badge.svg)](https://github.com/cyberpunk042/diamondkube-example/actions/workflows/ci.yml)
 
-A small shop on Kubernetes, attacked and then protected step by step. It shows how six parts work together, and every claim on this page about blocking an attack is tested on a real cluster for each change.
+A small shop on Kubernetes, attacked and then protected step by step. It shows how the parts below work together, and every claim on this page about blocking an attack is tested on a real cluster for each change.
 
 ## Who does what
 
@@ -13,6 +13,7 @@ A small shop on Kubernetes, attacked and then protected step by step. It shows h
 | [Network policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/) | When apps connect | Built into Kubernetes. Refuse every connection, in and out, except the few that the shop needs |
 | [Trivy Operator](https://github.com/aquasecurity/trivy-operator) | Once an app runs | Lists the known vulnerabilities in each image |
 | [DiamondKube](https://github.com/cyberpunk042/diamondkube) | When you set it up, whenever you check, and all the time if you start its watcher | Shows what would break, writes fixes for weak apps, creates all the policies, and proves they work. Says which vulnerabilities attackers are known to use, and refuses those images. Later, tells you if any of that protection is gone |
+| [Istio](https://istio.io) and [Prometheus](https://prometheus.io) | At the last level | Istio gives each app an identity that others can check. Prometheus tells your team about attacks, and also if the watcher itself stops |
 | [Nirmata agent](https://github.com/nirmata/kyverno-charts/tree/main/charts/nirmata-agent) | After a problem is found | Optional. Can open pull requests that fix problems |
 
 Neither Kyverno nor KubeArmor is enough alone. Kyverno can't see what happens inside a running container. KubeArmor doesn't check how an app is configured, or who built it. And neither stops one app from connecting to another here.
@@ -56,7 +57,7 @@ make attack
 
 **3. Open the wizard.** Choose **Production**, **Block now**, **Block**, **Deny by default**, **Only known places** and **Refuse at once**. Then:
 
-- Tick `10.43.0.50:5000/shop/`, the shop's own registry.
+- Tick `10.99.0.50:5000/shop/`, the shop's own registry.
 - Paste the key from `keys/cosign.pub`. `make stack` made it for you.
 
 The preview shows four weak apps, what each app would no longer be able to do while it runs, and the few connections that stay open. Don't turn it on yet.
@@ -129,6 +130,42 @@ Here the watcher runs on your computer. The wizard's last step can also [put it 
 
 `make test` runs the whole story without the browser.
 
+## Zero trust
+
+The story above closes the big holes. The last level trusts nothing by default, on all eight sides of the diamond. It needs more from the shop too, so it's a second stage. Use a fresh machine, and do this right after `make cluster`:
+
+```bash
+make stack zero-trust
+```
+
+```bash
+make test-zero
+```
+
+The test turns everything on through DiamondKube, prints the diamond, and fails if any side is below zero trust:
+
+| Side | What makes it zero trust here |
+|---|---|
+| Starting apps | Kyverno's own Restricted policies block, and no app can change its files |
+| Images | Every image of the shop is signed, also the ones that others made. Nothing else can start |
+| Vulnerabilities | Every image is scanned, and one that attackers know how to break into can't start |
+| Running apps | No shell, package manager, stolen credential or dropped tool, in every app of the shop |
+| Network | Each app has a rule of its own. The cluster's own namespaces are closed too |
+| Service identity | Each app only accepts the apps that need it, by their own identity |
+| Permissions and secrets | No app has Kubernetes credentials that it doesn't need. Secrets are encrypted before they're stored |
+| Watching | The watcher runs in the cluster. Prometheus notices if it stops, and tells your team |
+
+**What the shop had to change** is in [`shop/zero`](shop/zero), written by hand:
+
+- **No shells.** `legacy-worker` was a shell script, so it became [a small program](shop/legacy-worker/app.py). The storefront's image starts with a script, so it now starts nginx directly.
+- **Its own copies.** nginx and BusyBox come from the shop's own registry, where your key signs them.
+- **One account for each app.** Without that, Istio can't tell two apps apart.
+- **One front door.** Customers have no identity that Istio could check, so only [a gateway](shop/door.yaml) accepts them. The storefront behind it isn't open to the outside any more.
+
+**One attack only fails here.** An impostor starts in the storefront's namespace, with the storefront's labels. The network rule lets it through, because it looks at labels. Istio looks at the account, which is another one, and refuses it. The test checks that it really was Istio.
+
+At the end, the test restarts the name server, Istio, KubeArmor's relay, the gateway and the shop, all under the closed rules. Customers must still get in.
+
 ## The weak apps and their fixes
 
 | App | Problem | Fix |
@@ -165,23 +202,31 @@ This only starts the agent. It has nothing to do until you give it access to a G
 
 ## Limits
 
-- The shop's registry has no password and no HTTPS, so the attack has something to break into. The signing key has no password either. Don't do this for real.
+- The shop's registry has no password and no HTTPS, so the attack has something to break into. It runs on the same machine, at an address that only this machine has. The signing key has no password either. Don't do this for real.
 - A signature proves who built an image. It doesn't prove that the image is safe.
 - The storefront isn't attacked through its two vulnerabilities. The test only shows that the scanner finds them, and that Kyverno refuses the image. Nor does the newer image have none at all: the scanner still lists others, but none that attackers are known to use.
 - It is tested on a single k3s node on Ubuntu 24.04, where KubeArmor uses BPF LSM. Other setups may behave differently. Check yours with `make attack`.
 - Kubernetes stays at 1.37.2, because newer 1.37 releases [break KubeArmor's AppArmor mode](https://github.com/kubernetes/kubernetes/issues/143312).
-- `legacy-worker` and `storefront` keep their shell, because they start with one. `analytics-job` has no KubeArmor policy, because its pods have no labels. The wizard shows both.
+- In the first story, `legacy-worker` and `storefront` keep their shell, because they start with one. `analytics-job` has no KubeArmor policy, because its pods have no labels. The wizard shows both, and the [last level](#zero-trust) solves both.
 - KubeArmor's policies list what is forbidden, so an attack that isn't listed can still work. For example, someone could still run Python code inside the app.
-- `checkout-api` doesn't need Kubernetes credentials. A real app like this should also set `automountServiceAccountToken: false`. They stay here so the attack has something to steal.
+- `checkout-api` doesn't need Kubernetes credentials. A real app like this should also set `automountServiceAccountToken: false`. They stay in the first story so the attack has something to steal.
 - `make test` sends the watcher's messages to a stand-in for Slack on the same computer, not to the real one.
+- **Zero trust doesn't mean unbreakable.** It means that nothing is trusted just because of where it is. The kernel, Kubernetes itself, the tools above and your signing key are still trusted.
+- Some parts work on the node itself, where no network rule applies, such as KubeArmor and parts of Istio. Prometheus and the scanner may still connect to the outside. DiamondKube names them.
+- The front door uses plain HTTP. A real one needs a certificate.
+- `make test-zero` stands in for your team: Alertmanager sends its messages to the test.
 - KubeArmor's logs go to the relay's output so the test can read them. A real setup would send them to your log system.
 
 ## Clean up
 
-This removes the cluster and everything in it:
+This removes the cluster and everything in it, and stops the registry:
 
 ```bash
 /usr/local/bin/k3s-uninstall.sh
+```
+
+```bash
+sudo systemctl stop diamondkube-registry && sudo ip address delete 10.99.0.50/32 dev lo
 ```
 
 ## License

@@ -29,11 +29,40 @@ jobs:
           kubectl get pods -A -o wide
           kubectl get nodes --show-labels
           kubectl get kubearmorpolicies,validatingpolicies,imagevalidatingpolicies -A
-          kubectl logs -n kube-system deployment/registry --tail=20 || true
+          sudo journalctl -u diamondkube-registry --no-pager -n 20 || true
           kubectl get events -A --sort-by=.lastTimestamp | tail -40
           kubectl logs -n kubearmor -l kubearmor-app=kubearmor --tail=60 || true
           kubectl logs -n kubearmor deployment/kubearmor-relay --tail=20 || true
           kubectl describe pods -n payments | tail -60
+
+  # The same shop, taken to the last level on every side
+  zero-trust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: {go-version: "1.27.5", cache: false}
+      - run: make cluster
+      - run: make stack
+      - run: make zero-trust
+      - run: make test-zero
+      - name: Show what went wrong
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide
+          kubectl get nodes --show-labels
+          kubectl get kubearmorpolicies,validatingpolicies,imagevalidatingpolicies -A
+          sudo journalctl -u diamondkube-registry --no-pager -n 20 || true
+          kubectl get events -A --sort-by=.lastTimestamp | tail -40
+          kubectl logs -n kubearmor -l kubearmor-app=kubearmor --tail=60 || true
+          kubectl logs -n kubearmor deployment/kubearmor-relay --tail=20 || true
+          kubectl get networkpolicies,authorizationpolicies,peerauthentications,gateways,httproutes -A || true
+          kubectl logs -n istio-system deployment/istiod --tail=30 || true
+          kubectl logs -n istio-system daemonset/ztunnel --tail=60 || true
+          kubectl logs -n diamondkube deployment/diamondkube-watcher --tail=20 || true
+          kubectl describe pods -n payments -n door | tail -60
 
   nirmata-agent:
     runs-on: ubuntu-24.04

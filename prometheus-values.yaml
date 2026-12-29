@@ -1,0 +1,25 @@
+# Only what it takes to notice that the watcher stopped, and to tell someone. A real setup would
+# keep the rest of this chart.
+defaultRules: {create: false}
+grafana: {enabled: false}
+nodeExporter: {enabled: false}
+kubeStateMetrics: {enabled: false}
+kubeApiServer: {enabled: false}
+kubelet: {enabled: false}
+kubeControllerManager: {enabled: false}
+coreDns: {enabled: false}
+kubeEtcd: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeProxy: {enabled: false}
+prometheusOperator:
+  # The API server calls these checks from outside the mesh, so they would need an open door.
+  admissionWebhooks: {enabled: false}
+  tls: {enabled: false}
+alertmanager:
+  config:
+    route: {receiver: team, group_wait: 5s, routes: []}
+    inhibit_rules: []
+    receivers:
+      # Your team's address goes here. The test listens at this one.
+      - name: team
+        webhook_configs: [{url: "http://10.99.0.50:9999/"}]

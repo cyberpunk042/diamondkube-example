@@ -1,0 +1,12 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: checkout-api, namespace: payments}
+spec:
+  template:
+    spec:
+      serviceAccountName: checkout-api
+      automountServiceAccountToken: false
+      securityContext: {seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: api
+          securityContext: {capabilities: {drop: [ALL]}}

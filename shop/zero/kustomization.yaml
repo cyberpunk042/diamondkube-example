@@ -1,0 +1,14 @@
+# The fixed shop, taken to the last level. Written by hand:
+# - every image comes from the shop's own registry, where all of them are signed
+# - nothing starts with a shell, so shells can be refused everywhere
+# - each app has an account of its own, so the mesh can tell them apart, and no Kubernetes credentials
+# - every pod meets Kubernetes' Restricted standard
+# - customers come in through the gateway in door.yaml, not straight to the storefront
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [../fixed, accounts.yaml]
+patches:
+  - path: checkout-api.yaml
+  - path: legacy-worker.yaml
+  - path: analytics-job.yaml
+  - path: storefront.yaml

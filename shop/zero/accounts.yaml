@@ -1,0 +1,20 @@
+# One account for each app. None of them uses Kubernetes, so none gets credentials for it.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: checkout-api, namespace: payments}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: legacy-worker, namespace: batch}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: analytics-job, namespace: data-eng}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: storefront, namespace: frontend}
+automountServiceAccountToken: false
