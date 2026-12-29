@@ -28,6 +28,9 @@ push() {
 # Signatures of a test image don't belong in Sigstore's public log.
 sign() { cosign sign --yes --key keys/cosign.key --tlog-upload=false --use-signing-config=false "${1%:*}@$(crane digest "$1")"; }
 
+# copy FROM TO: says nothing, unless it fails
+copy() { crane copy "$1" "$2" 2>"$work/copy.log" || { cat "$work/copy.log"; exit 1; }; }
+
 case "${1:-}" in
   build)
     push shop/checkout-api/app.py "$image:1.0"
@@ -39,8 +42,8 @@ case "${1:-}" in
   sign) sign "$image:1.0" ;;
   all)
     push shop/legacy-worker/app.py "$shop/legacy-worker:2.0"
-    crane copy docker.io/nginxinc/nginx-unprivileged:1.25.5-alpine "$shop/storefront:1.25.5-alpine"
-    crane copy docker.io/library/busybox:1.38.0 "$shop/busybox:1.38.0"
+    copy docker.io/nginxinc/nginx-unprivileged:1.25.5-alpine "$shop/storefront:1.25.5-alpine"
+    copy docker.io/library/busybox:1.38.0 "$shop/busybox:1.38.0"
     for i in checkout-api:1.0 legacy-worker:2.0 storefront:1.25.5-alpine busybox:1.38.0; do sign "$shop/$i"; done
     ;;
   replace)

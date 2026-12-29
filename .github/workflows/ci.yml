@@ -48,6 +48,7 @@ jobs:
       - run: make stack
       - run: make zero-trust
       - run: make test-zero
+        env: {DIAMONDKUBE_IMAGE: "ghcr.io/cyberpunk042/diamondkube:5b1e22810aba@sha256:9a8c8ba02ddf5aa1715277cdfdeb73dd4408503d68b97c160b994af9d36b386e"} # until the new one is published
       - name: Show what went wrong
         if: failure()
         run: |

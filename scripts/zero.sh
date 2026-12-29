@@ -6,12 +6,12 @@ cd "$(dirname "$0")/.."
 . ./versions.env
 
 echo "Installing Istio in ambient mode, so no app gets an extra container…"
-# GitHub sometimes answers 503.
-get() { curl -fsSL --retry 6 --retry-delay 5 "$@"; }
-get "https://github.com/kubernetes-sigs/gateway-api/releases/download/$GATEWAY_API_VERSION/standard-install.yaml" | kubectl apply --server-side -f - >/dev/null
+# K3s brings the Gateway API, which the front door uses.
+for _ in $(seq 60); do kubectl get crd gateways.gateway.networking.k8s.io httproutes.gateway.networking.k8s.io >/dev/null 2>&1 && break; sleep 2; done
+kubectl wait --for=condition=Established crd/gateways.gateway.networking.k8s.io crd/httproutes.gateway.networking.k8s.io --timeout=60s >/dev/null
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-get -o "$tmp/istio.tgz" "https://github.com/istio/istio/releases/download/$ISTIO_VERSION/istio-$ISTIO_VERSION-linux-amd64.tar.gz"
+curl -fsSL --retry 6 --retry-delay 5 -o "$tmp/istio.tgz" "https://github.com/istio/istio/releases/download/$ISTIO_VERSION/istio-$ISTIO_VERSION-linux-amd64.tar.gz"
 echo "$ISTIO_SHA256  $tmp/istio.tgz" | sha256sum -c - >/dev/null
 tar -xzf "$tmp/istio.tgz" -C "$tmp"
 istio() {
