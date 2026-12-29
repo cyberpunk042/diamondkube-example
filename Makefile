@@ -1,6 +1,6 @@
 include versions.env
 
-.PHONY: cluster stack shop attack wizard fix check restore nirmata test
+.PHONY: cluster stack shop attack wizard fix check restore watch nirmata test
 cluster: ; ./scripts/cluster.sh
 stack: ; ./scripts/stack.sh
 shop: ; kubectl apply -k shop/base
@@ -12,6 +12,7 @@ nirmata: ; ./scripts/nirmata.sh
 wizard: bin/diamondkube ; ./bin/diamondkube
 check: bin/diamondkube ; ./bin/diamondkube check
 restore: bin/diamondkube ; ./bin/diamondkube check -restore
+watch: bin/diamondkube ; ./bin/diamondkube watch
 test: bin/diamondkube ; python3 scripts/test.py
 
 bin/diamondkube: versions.env

@@ -11,7 +11,7 @@ A small shop on Kubernetes, attacked and then protected step by step. It shows h
 | [Kyverno](https://kyverno.io) | Before an app starts | Refuses unsafe settings, and images that nobody you trust has signed |
 | [KubeArmor](https://kubearmor.io) | While an app runs | Refuses unsafe actions inside the container |
 | [Network policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/) | When apps connect | Built into Kubernetes. Refuse every connection, in and out, except the few that the shop needs |
-| [DiamondKube](https://github.com/cyberpunk042/diamondkube) | When you set it up, and whenever you check | Shows what would break, writes fixes for weak apps, creates all the policies, and proves they work. Later, tells you if any of that protection is gone |
+| [DiamondKube](https://github.com/cyberpunk042/diamondkube) | When you set it up, whenever you check, and all the time if you start its watcher | Shows what would break, writes fixes for weak apps, creates all the policies, and proves they work. Later, tells you if any of that protection is gone |
 | [Nirmata agent](https://github.com/nirmata/kyverno-charts/tree/main/charts/nirmata-agent) | After a problem is found | Optional. Can open pull requests that fix problems |
 
 Neither Kyverno nor KubeArmor is enough alone. Kyverno can't see what happens inside a running container. KubeArmor doesn't check how an app is configured, or who built it. And neither stops one app from connecting to another here.
@@ -109,6 +109,20 @@ make restore
 
 `make attack` shows seven refused attacks again.
 
+**9. Let it tell you by itself.** Step 8 only helps if someone runs the check. The watcher runs it every minute, and also reports blocked attacks. It needs the address of a [Slack webhook](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks):
+
+```bash
+read -rsp 'Slack webhook address: ' DIAMONDKUBE_SLACK_WEBHOOK && export DIAMONDKUBE_SLACK_WEBHOOK
+```
+
+```bash
+make watch
+```
+
+Leave it running. In another terminal, run `make attack`, then delete the policy from step 7 again. You get one message about the blocked attacks and one about the missing policy, not one for each try. After `make restore`, you hear that it works again.
+
+Here the watcher runs on your computer. The wizard's last step can also [put it in the cluster](https://github.com/cyberpunk042/diamondkube#hear-about-it), and send email instead.
+
 `make test` runs the whole story without the browser.
 
 ## The weak apps and their fixes
@@ -154,6 +168,7 @@ This only starts the agent. It has nothing to do until you give it access to a G
 - `legacy-worker` and `storefront` keep their shell, because they start with one. `analytics-job` has no KubeArmor policy, because its pods have no labels. The wizard shows both.
 - KubeArmor's policies list what is forbidden, so an attack that isn't listed can still work. For example, someone could still run Python code inside the app.
 - `checkout-api` doesn't need Kubernetes credentials. A real app like this should also set `automountServiceAccountToken: false`. They stay here so the attack has something to steal.
+- `make test` sends the watcher's messages to a stand-in for Slack on the same computer, not to the real one.
 - KubeArmor's logs go to the relay's output so the test can read them. A real setup would send them to your log system.
 
 ## Clean up

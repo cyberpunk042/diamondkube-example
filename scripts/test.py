@@ -6,7 +6,9 @@ import re
 import subprocess
 import sys
 import time
+import threading
 import urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import attack
 from attack import kubectl
@@ -56,6 +58,57 @@ def saved_check(*args):
     """Runs the wizard's check against the file it saved."""
     r = subprocess.run(["bin/diamondkube", "check", *args], capture_output=True, text=True, timeout=300)
     return r.returncode, r.stdout + r.stderr
+
+
+class Slack(BaseHTTPRequestHandler):
+    """A stand-in for Slack on this computer. It answers like the real one."""
+
+    messages = []
+
+    def do_POST(self):
+        self.messages.append(json.loads(self.rfile.read(int(self.headers["Content-Length"])))["text"])
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"ok")
+
+    def log_message(self, *_):
+        pass
+
+
+def heard(what, seconds):
+    """Waits for a message, then returns how many there are about it."""
+    for _ in range(seconds):
+        if any(what in m for m in Slack.messages):
+            break
+        time.sleep(1)
+    return sum(what in m for m in Slack.messages)
+
+
+def watch(policy):
+    """Deletes a policy and opens shells while the watcher runs. Each must give one message."""
+    slack = HTTPServer(("127.0.0.1", 0), Slack)
+    threading.Thread(target=slack.serve_forever, daemon=True).start()
+    env = {**os.environ, "DIAMONDKUBE_SLACK_WEBHOOK": f"http://127.0.0.1:{slack.server_port}/services/test"}
+    if os.path.exists("bin/watch-notes.json"):
+        os.remove("bin/watch-notes.json")
+    w = subprocess.Popen(["bin/diamondkube", "watch", "-notes", "bin/watch-notes.json",
+                          "-daily", time.strftime("%H:00", time.gmtime(time.time() + 12 * 3600))], env=env)  # no daily summary during the test
+    try:
+        check("the watcher says hello", heard("DiamondKube now watches", 120) == 1, Slack.messages)
+        for _ in range(5):
+            attack.attack(*attack.ATTACKS[0][1:3])
+        check("five blocked shells give one message", heard("Blocked on", 60) == 1, Slack.messages)
+        print("\n" + Slack.messages[-1])
+        kubectl("delete", "kubearmorpolicy", "-n", "payments", policy)
+        check("a deleted policy gives one message", heard("stopped working", 150) == 1, Slack.messages)
+        print("\n" + Slack.messages[-1])
+        code, out = saved_check("-restore")
+        check("putting it back gives one too", code == 0 and heard("Working again", 150) == 1, out + str(Slack.messages))
+        check("and there are no other messages", len(Slack.messages) == 4, Slack.messages)
+    finally:
+        w.terminate()
+        w.wait()
+        slack.shutdown()
 
 
 def shell_until(want):
@@ -198,6 +251,9 @@ def main():
     check("and the shell is refused again", got == "refused", got)
     code, out = saved_check("-prove")
     check("every test attack is stopped again", code == 0 and re.search(r"(\d+) of \1 test attacks were stopped", out), out)
+
+    print("# 6. The watcher, so that you don't have to look")
+    watch(policy)
 
     print(f"\n{failed} checks failed" if failed else "\nEvery check passed")
     return 1 if failed else 0
