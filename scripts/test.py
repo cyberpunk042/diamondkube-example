@@ -94,10 +94,11 @@ def watch(policy):
     w = subprocess.Popen(["bin/diamondkube", "watch", "-notes", "bin/watch-notes.json",
                           "-daily", time.strftime("%H:00", time.gmtime(time.time() + 12 * 3600))], env=env)  # no daily summary during the test
     try:
-        check("the watcher says hello", heard("DiamondKube now watches", 120) == 1, Slack.messages)
+        check("the watcher says hello, and nothing about attacks from before", heard("DiamondKube now watches", 120) == 1 and len(Slack.messages) == 1, Slack.messages)
         for _ in range(5):
             attack.attack(*attack.ATTACKS[0][1:3])
-        check("five blocked shells give one message", heard("Blocked on", 60) == 1, Slack.messages)
+        ok = heard("Blocked on", 60) == 1 and "Blocked on" in Slack.messages[1] and "checkout-api in payments: open a shell" in Slack.messages[1]
+        check("five blocked shells give one message, and older attacks give none", ok, Slack.messages)
         print("\n" + Slack.messages[-1])
         kubectl("delete", "kubearmorpolicy", "-n", "payments", policy)
         check("a deleted policy gives one message", heard("stopped working", 150) == 1, Slack.messages)
