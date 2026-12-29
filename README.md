@@ -266,6 +266,14 @@ Watching: zero trust
 
 </details>
 
+### For an auditor
+
+```bash
+make report
+```
+
+This writes [a report](https://github.com/cyberpunk042/diamondkube/blob/main/docs/reports.md) as a web page and as data. It asks the cluster to accept dangerous pods in each of the shop's namespaces, and links every side of the diamond to a standard, with what was really tested. `make test-zero` does the same at the end. The files stay out of Git, because they say where a cluster is weak.
+
 ## The weak apps and their fixes
 
 | App | Problem | Fix |

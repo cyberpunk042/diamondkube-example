@@ -133,6 +133,9 @@ def show(diamond):
     print()
 
 
+SHOP = {"payments", "batch", "data-eng", "frontend"}
+
+
 def main():
     for old in ("diamondkube.yaml",):
         if os.path.exists(old):
@@ -235,6 +238,18 @@ def main():
     check("your team hears about a blocked attack, through Prometheus", any("Blocked in" in a and "checkout-api" in a for a in Team.alerts), Team.alerts)
     code, out = test.saved_check()
     check("the check says it's still protected", code == 0 and "Still protected" in out, out)
+
+    print("# 6. The report for an auditor")
+    r = subprocess.run(["bin/diamondkube", "report"], capture_output=True, text=True, timeout=300)
+    check("DiamondKube writes it", r.returncode == 0, r.stdout + r.stderr)
+    print(r.stdout)
+    report = json.load(open("diamondkube-report.json"))
+    tried = [a for a in report["attempts"] if a["namespace"] in SHOP]
+    check("it really tried in each of the shop's namespaces", {a["namespace"] for a in tried} == SHOP and not any(a.get("untested") for a in tried), tried)
+    check("the cluster refused every dangerous pod there", all(a["refused"] for a in tried), [a for a in tried if not a["refused"]])
+    benchmark = next(s for s in report["standards"] if s["id"] == "cis")
+    for x in benchmark["controls"]:
+        print(f"      {x['id']:7}{x['status']:9}{x['asks']}")
 
     print(f"\n{test.failed} checks failed" if test.failed else "\nEvery check passed")
     return 1 if test.failed else 0

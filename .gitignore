@@ -4,3 +4,5 @@ keys/
 # Your real one belongs in Git. This one describes a cluster you throw away.
 /diamondkube.yaml
 /diamondkube-fixes/
+# This says where a cluster is weak.
+/diamondkube-report.*
