@@ -14,6 +14,8 @@ A small shop on Kubernetes, attacked and then protected step by step. It shows h
 1. **[Try it](#try-it).** Attack the shop, protect it, and attack it again. All seven attacks go from working to refused.
 2. **[Zero trust](#zero-trust).** The strictest level on all eight sides, with nothing trusted by default.
 
+[Every file, explained](docs/files.md) says what each part of this repository is for.
+
 New to DiamondKube? [Its walkthrough](https://github.com/cyberpunk042/diamondkube/blob/main/docs/walkthrough.md) shows every screen first.
 
 ## Who does what
