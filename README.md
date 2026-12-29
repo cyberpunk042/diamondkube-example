@@ -4,6 +4,18 @@
 
 A small shop on Kubernetes, attacked and then protected step by step. It shows how the parts below work together, and every claim on this page about blocking an attack is tested on a real cluster for each change.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/attacks-dark.svg">
+  <img alt="Seven attacks on the shop, and who refuses each one. KubeArmor refuses a shell, the package manager, a dropped tool and reading credentials. Network rules refuse the old worker, and data sent to the internet. Kyverno refuses a replaced image." src="docs/attacks-light.svg">
+</picture>
+
+**Two stories, on a machine you can throw away:**
+
+1. **[Try it](#try-it).** Attack the shop, protect it, and attack it again. All seven attacks go from working to refused.
+2. **[Zero trust](#zero-trust).** The strictest level on all eight sides, with nothing trusted by default.
+
+New to DiamondKube? [Its walkthrough](https://github.com/cyberpunk042/diamondkube/blob/main/docs/walkthrough.md) shows every screen first.
+
 ## Who does what
 
 | Tool | When it acts | What it does here |
@@ -90,7 +102,7 @@ make attack
 make shop
 ```
 
-Wondering why? Open the wizard again with `make wizard`, click **Ask**, then **Why was it refused?** It names each rule and the fix. **What could an attacker reach?** shows that `legacy-worker` can't get to `checkout-api` any more, and that nothing from `checkout-api` can leave. The test compares those answers with the real attacks. If you like, a language model [on your own computer](https://github.com/cyberpunk042/diamondkube#ask) can explain it in other words.
+Wondering why? Open the wizard again with `make wizard`, click **Ask**, then **Why was it refused?** It names each rule and the fix. **What could an attacker reach?** shows that `legacy-worker` can't get to `checkout-api` any more, and that nothing from `checkout-api` can leave. The test compares those answers with the real attacks. If you like, a language model [on your own computer](https://github.com/cyberpunk042/diamondkube/blob/main/docs/ask.md) can explain it in other words.
 
 **7. Now a month passes.** Someone urgently needs a shell in `checkout-api`, deletes the policy that refuses it, and forgets to put it back. Nothing breaks and nobody is told. But the first attack works again:
 
@@ -126,7 +138,7 @@ make watch
 
 Leave it running. In another terminal, run `make attack`, then delete the policy from step 7 again. You get one message about the blocked attacks and one about the missing policy, not one for each try. After `make restore`, you hear that it works again.
 
-Here the watcher runs on your computer. The wizard's last step can also [put it in the cluster](https://github.com/cyberpunk042/diamondkube#hear-about-it), and send email instead.
+Here the watcher runs on your computer. The wizard's last step can also [put it in the cluster](https://github.com/cyberpunk042/diamondkube/blob/main/docs/watching.md#hear-about-it), and send email instead.
 
 `make test` runs the whole story without the browser.
 
@@ -165,6 +177,94 @@ The test turns everything on through DiamondKube, prints the diamond, and fails 
 **One attack only fails here.** An impostor starts in the storefront's namespace, with the storefront's labels. The network rule lets it through, because it looks at labels. Istio looks at the account, which is another one, and refuses it. The test checks that it really was Istio.
 
 At the end, the test restarts the name server, Istio, KubeArmor's relay, the gateway and the shop, all under the closed rules. Customers must still get in.
+
+**This is what the test printed** in [CI on 29 December 2026](https://github.com/cyberpunk042/diamondkube-example/actions/workflows/ci.yml), once everything was on:
+
+```text
+ok    Starting apps: zero trust
+ok    Images: zero trust
+ok    Vulnerabilities: zero trust
+ok    Running apps: zero trust
+ok    Network: zero trust
+ok    Service identity: zero trust
+ok    Permissions and secrets: zero trust
+ok    Watching: zero trust
+# 4. The same attacks as before
+ok    every attack inside the app is refused
+ok    legacy-worker can't place orders
+ok    the impostor gets past the network rule, but Istio sees that it has another account
+ok    checkout-api can't connect to the internet
+ok    the storefront still reaches checkout-api
+ok    customers still get in
+ok    the replaced image is refused, and the real one isn't
+# 5. Life goes on
+ok    after a restart of the name server, Istio, the shop and its door, customers get in
+ok    and the storefront reaches checkout-api
+ok    the analytics job still does its work
+ok    your team hears about a blocked attack, through Prometheus
+ok    the check says it's still protected
+```
+
+<details>
+<summary>What DiamondKube saw on each side, also what it had to accept</summary>
+
+```text
+Starting apps: zero trust
+  good: Kyverno's standard Restricted policies block.
+  info: Istio can't follow the standard, so it has exceptions for exactly what it needs. The wizard's rules hold for everything else in istio-system.
+  good: Kubernetes' own check blocks in 1 of 9 namespaces.
+  info: The wizard's rules are on (11). They don't cover the whole standard set.
+  good: Apps can't change their own files.
+Images: zero trust
+  good: Every app uses a fixed image version today.
+  good: New apps can't use an image without a fixed version.
+  good: Images from unknown places are refused.
+  good: Images from 10.99.0.50:5000/shop/ need your signature.
+  info: The images of these tools are their makers' work, and don't carry your signature: DiamondKube, Istio, Istio's control plane and 3 more.
+  good: Every image of your own apps needs your signature.
+Vulnerabilities: zero trust
+  good: Trivy Operator scans this cluster.
+  good: None of the scanned apps has a vulnerability that's known to be exploited.
+  info: It also found 44 serious ones with a fix, and 650 other vulnerabilities. Those can wait for your next update.
+  info: Compared with the US government's list of exploited vulnerabilities from 28 December 2026.
+  good: Every app is scanned.
+  good: The watcher tells you when one that's being exploited turns up.
+  good: Images with one of those can't start.
+Running apps: zero trust
+  good: KubeArmor is running.
+  info: These tools keep something that they need themselves, such as their credentials or a shell: DiamondKube, Istio, Istio's control plane and 3 more.
+  good: Shells, package managers, stolen credentials and dropped tools are blocked in every app of yours.
+Network: zero trust
+  good: Every namespace with apps refuses incoming connections by default.
+  good: Every namespace with apps refuses outgoing connections by default.
+  info: These may connect outside the cluster, because you or a tool's settings said so: diamondkube, monitoring and trivy-system.
+  good: New namespaces get network rules by themselves.
+  info: Not every cluster follows network rules. The wizard's last test tries real connections.
+  info: The parts of these tools may connect to each other: diamondkube, door, monitoring and 1 more. Their settings don't show how.
+  good: Each app has a rule of its own, with only the connections it needs.
+  info: These parts of the cluster use their node's network, where no network rule applies: kubearmor-bpf-containerd-2c350.
+  good: The cluster's own namespaces deny by default too: istio-system, kube-system, kubearmor and 1 more.
+Service identity: zero trust
+  good: Istio is installed.
+  good: Every namespace with apps is in the mesh.
+  good: Calls must be encrypted.
+  info: Visitors come in through a gateway, which nobody can ask for an identity: door-istio in door.
+  good: Calls are denied unless a rule allows them.
+  good: Each app only accepts the apps that need it, by their own identity.
+Permissions and secrets: zero trust
+  good: No app is cluster admin.
+  good: Of your own apps, only those that were given a permission have Kubernetes credentials.
+  info: These tools have the permissions that their makers chose: DiamondKube, Istio, Istio's control plane and 2 more.
+  good: None of your own apps has permissions in Kubernetes.
+  good: Secrets are encrypted before Kubernetes stores them.
+Watching: zero trust
+  good: You have a saved setup. Run diamondkube check to compare your cluster with it.
+  info: Found Prometheus, Alertmanager.
+  good: The watcher checks every minute, and tells you through Prometheus.
+  good: If the watcher stops, Prometheus tells you.
+```
+
+</details>
 
 ## The weak apps and their fixes
 

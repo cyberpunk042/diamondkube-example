@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" role="img" aria-label="Seven attacks on the shop, and who refuses each one. KubeArmor refuses a shell, the package manager, a dropped tool and reading credentials. Network rules refuse the old worker, and data sent to the internet. Kyverno refuses a replaced image." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
+<title>Seven attacks on the shop, and who refuses each one. KubeArmor refuses a shell, the package manager, a dropped tool and reading credentials. Network rules refuse the old worker, and data sent to the internet. Kyverno refuses a replaced image.</title>
+<rect width="960" height="470" rx="12" fill="#0d1117"/>
+<text x="160" y="40" font-size="15" font-weight="600" fill="#e8eef7" text-anchor="middle">The attack</text>
+<text x="530" y="40" font-size="15" font-weight="600" fill="#e8eef7" text-anchor="middle">Who refuses it</text>
+<text x="806" y="40" font-size="15" font-weight="600" fill="#e8eef7" text-anchor="middle">What must still work</text>
+<rect x="20" y="62" width="280" height="42" rx="10" fill="#33131e" stroke="#fb8197" stroke-width="1.5"/>
+<text x="160" y="88" font-size="15" font-weight="600" fill="#fb8197" text-anchor="middle">1. Open a shell</text>
+<rect x="20" y="118" width="280" height="42" rx="10" fill="#33131e" stroke="#fb8197" stroke-width="1.5"/>
+<text x="160" y="144" font-size="15" font-weight="600" fill="#fb8197" text-anchor="middle">2. Run the package manager</text>
+<rect x="20" y="174" width="280" height="42" rx="10" fill="#33131e" stroke="#fb8197" stroke-width="1.5"/>
+<text x="160" y="200" font-size="15" font-weight="600" fill="#fb8197" text-anchor="middle">3. Drop a tool and run it</text>
+<rect x="20" y="230" width="280" height="42" rx="10" fill="#33131e" stroke="#fb8197" stroke-width="1.5"/>
+<text x="160" y="256" font-size="15" font-weight="600" fill="#fb8197" text-anchor="middle">4. Steal the credentials</text>
+<rect x="20" y="286" width="280" height="42" rx="10" fill="#33131e" stroke="#fb8197" stroke-width="1.5"/>
+<text x="160" y="312" font-size="15" font-weight="600" fill="#fb8197" text-anchor="middle">5. Order from legacy-worker</text>
+<rect x="20" y="342" width="280" height="42" rx="10" fill="#33131e" stroke="#fb8197" stroke-width="1.5"/>
+<text x="160" y="368" font-size="15" font-weight="600" fill="#fb8197" text-anchor="middle">6. Send data to the internet</text>
+<rect x="20" y="398" width="280" height="42" rx="10" fill="#33131e" stroke="#fb8197" stroke-width="1.5"/>
+<text x="160" y="424" font-size="15" font-weight="600" fill="#fb8197" text-anchor="middle">7. Replace the image</text>
+<rect x="430" y="62" width="200" height="210" rx="10" fill="#0a2b22" stroke="#4ade9f" stroke-width="1.5"/>
+<text x="530" y="155" font-size="15" font-weight="600" fill="#4ade9f" text-anchor="middle">KubeArmor</text>
+<text x="530" y="174" font-size="12.5" font-weight="400" fill="#9fb0c7" text-anchor="middle">looks inside the</text>
+<text x="530" y="191" font-size="12.5" font-weight="400" fill="#9fb0c7" text-anchor="middle">running app</text>
+<rect x="430" y="286" width="200" height="98" rx="10" fill="#0a2b22" stroke="#4ade9f" stroke-width="1.5"/>
+<text x="530" y="323" font-size="15" font-weight="600" fill="#4ade9f" text-anchor="middle">Network rules</text>
+<text x="530" y="342" font-size="12.5" font-weight="400" fill="#9fb0c7" text-anchor="middle">look at who connects</text>
+<text x="530" y="359" font-size="12.5" font-weight="400" fill="#9fb0c7" text-anchor="middle">to whom</text>
+<rect x="430" y="398" width="200" height="42" rx="10" fill="#0a2b22" stroke="#4ade9f" stroke-width="1.5"/>
+<text x="530" y="424" font-size="15" font-weight="600" fill="#4ade9f" text-anchor="middle">Kyverno</text>
+<path d="M300 83L407 83" fill="none" stroke="#fb8197" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<path d="M408 75L424 91M424 75L408 91" stroke="#fb8197" stroke-width="3" stroke-linecap="round"/>
+<path d="M300 139L407 139" fill="none" stroke="#fb8197" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<path d="M408 131L424 147M424 131L408 147" stroke="#fb8197" stroke-width="3" stroke-linecap="round"/>
+<path d="M300 195L407 195" fill="none" stroke="#fb8197" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<path d="M408 187L424 203M424 187L408 203" stroke="#fb8197" stroke-width="3" stroke-linecap="round"/>
+<path d="M300 251L407 251" fill="none" stroke="#fb8197" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<path d="M408 243L424 259M424 243L408 259" stroke="#fb8197" stroke-width="3" stroke-linecap="round"/>
+<path d="M300 307L407 307" fill="none" stroke="#fb8197" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<path d="M408 299L424 315M424 299L408 315" stroke="#fb8197" stroke-width="3" stroke-linecap="round"/>
+<path d="M300 363L407 363" fill="none" stroke="#fb8197" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<path d="M408 355L424 371M424 355L408 371" stroke="#fb8197" stroke-width="3" stroke-linecap="round"/>
+<path d="M300 419L407 419" fill="none" stroke="#fb8197" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<path d="M408 411L424 427M424 411L408 427" stroke="#fb8197" stroke-width="3" stroke-linecap="round"/>
+<rect x="680" y="62" width="252" height="210" rx="10" fill="#0a0f1c" stroke="#2f3e58" stroke-width="1"/>
+<text x="806" y="163.5" font-size="15" font-weight="600" fill="#e8eef7" text-anchor="middle">checkout-api</text>
+<text x="806" y="182.5" font-size="12.5" font-weight="400" fill="#9fb0c7" text-anchor="middle">keeps taking orders</text>
+<rect x="680" y="286" width="252" height="98" rx="10" fill="#0a0f1c" stroke="#2f3e58" stroke-width="1"/>
+<text x="806" y="323" font-size="15" font-weight="600" fill="#e8eef7" text-anchor="middle">The storefront</text>
+<text x="806" y="342" font-size="12.5" font-weight="400" fill="#9fb0c7" text-anchor="middle">still reaches checkout, and names</text>
+<text x="806" y="359" font-size="12.5" font-weight="400" fill="#9fb0c7" text-anchor="middle">can still be looked up</text>
+<rect x="680" y="398" width="252" height="42" rx="10" fill="#0a0f1c" stroke="#2f3e58" stroke-width="1"/>
+<text x="806" y="424" font-size="15" font-weight="600" fill="#e8eef7" text-anchor="middle">The real, signed image starts</text>
+</svg>
