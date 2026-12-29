@@ -101,7 +101,7 @@ Written by hand, because these are decisions about the apps themselves.
 | [`scripts/attack.py`](../scripts/attack.py) | Attacks the running shop in seven ways, as someone who broke into one of its apps would |
 | [`scripts/test.py`](../scripts/test.py) | Runs the whole story of "Try it", and checks what the front page claims |
 | [`scripts/test_zero.py`](../scripts/test_zero.py) | Takes the shop to zero trust with DiamondKube, and checks that all eight sides get there |
-| [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | Does all of this on a new machine for each change: one job for each of the two stories, and one for the Nirmata agent |
+| [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | Does all of this on a new machine for each change: one job for each of the two stories, and one for the Nirmata agent. [More about it](pipeline.md) |
 
 **An attack only counts as refused if the system said so.** Each one must print a proof if it works. If there's neither a proof nor a "permission denied", the script calls it an invalid test. A broken test would otherwise look like good protection.
 
@@ -112,6 +112,7 @@ Written by hand, because these are decisions about the apps themselves.
 | [`README.md`](../README.md) | The front page, with both stories |
 | [`Makefile`](../Makefile) | The commands, such as `make attack`. It also builds DiamondKube in the version that `versions.env` names |
 | [`docs/attacks-light.svg`](attacks-light.svg), [`docs/attacks-dark.svg`](attacks-dark.svg) | The diagram of the seven attacks, for light and dark screens. `ui/diagrams.js` in the product's repository draws it |
+| [`docs/pipeline.md`](pipeline.md) | What the pipeline proves, and what to do when it fails |
 | [`docs/files.md`](files.md) | This page |
 | [`scripts/files.py`](../scripts/files.py) | Fails if this page forgets a file, or names one that's gone. CI runs it |
 | [`.gitignore`](../.gitignore) | What must stay out of Git, above all the keys, and the report that says where a cluster is weak |
