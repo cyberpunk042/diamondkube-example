@@ -187,9 +187,14 @@ def main():
               [x for x in net if x["outcome"] not in ("blocked", "absent", "not-tested")])
 
         print("# 3. The diamond")
-        for _ in range(100):  # the scanner needs time for the new images, and Prometheus to read its new rules
+        # Prometheus needs time to read its new rules, and the scanner to look at the new images. Trivy's
+        # containers can lock each other out of their cache. Then it tries that scan again later, so give
+        # it more time, but only if a scan is all that's missing.
+        start = time.time()
+        while True:
             after = w.get("diamond")
-            if after["level"] == 3:
+            missing = {f["title"] for f in after["facets"] if f["level"] < 3}
+            if not missing or time.time() - start > (1200 if missing == {"Vulnerabilities"} else 500):
                 break
             time.sleep(5)
         show(after)
