@@ -64,6 +64,10 @@ class Wizard:
             time.sleep(3)
         return apps
 
+    def reach(self):
+        """What DiamondKube thinks that an attacker in each app could connect to: other apps, and the internet."""
+        return {a["name"]: ({t["name"] for t in a["apps"]}, a["internet"]) for a in self.get("reach")}
+
     def plan(self):
         return self.post("plan", BLOCK)[0]
 
@@ -166,6 +170,9 @@ def main():
 
     print("# 2. DiamondKube shows the problems, then sets up Kyverno and KubeArmor")
     with Wizard() as w:
+        reach = w.reach()
+        check("DiamondKube predicts the same as those real attacks: everything is open", "checkout-api" in reach["legacy-worker"][0]
+              and "checkout-api" in reach["storefront"][0] and reach["checkout-api"][1] == "all", reach)
         apps = w.scanned()
         check("the scanner looks at every app, also at the image in the shop's own registry", all(a["scanned"] for a in apps.values()), apps)
         holes = {h["id"] for i in apps["storefront"]["images"] for h in i["holes"] or []}
@@ -228,6 +235,11 @@ def main():
     out = attack.send_out()
     check("checkout-api can't connect to the internet any more", out == "refused", out)
 
+    with Wizard() as w:
+        reach = w.reach()
+    check("DiamondKube predicts that too: only the storefront gets through, and nothing gets out", "checkout-api" not in reach["legacy-worker"][0]
+          and "checkout-api" in reach["storefront"][0] and reach["checkout-api"][1] == "none", reach)
+
     image = attack.replace_image()
     check("the replaced image is refused, and the real one isn't", image == "refused", image)
 
@@ -236,6 +248,15 @@ def main():
     for app in ("checkout-api", "legacy-worker", "analytics-job", "storefront"):
         refused = any(app in part and "diamondkube-" in part for part in r.stderr.split("Error from server"))
         check(f"the weak {app} is refused as soon as someone applies it", refused, r.stderr)
+    weak = {"checkout-api", "legacy-worker", "analytics-job", "storefront"}
+    with Wizard() as w:
+        for _ in range(30):  # Kyverno writes its notes a moment later
+            refused = {x["name"]: x for x in w.get("refused")}
+            if weak <= set(refused):
+                break
+            time.sleep(2)
+    check("DiamondKube can say why, and how to fix each one", weak <= set(refused)
+          and all(refused[a]["by"] == "A rule of DiamondKube" and all(x["fix"] for x in refused[a]["reasons"]) for a in weak), refused)
     live = json.loads(kubectl("get", "-n", "payments", "deployment/checkout-api", "-o", "json").stdout)
     security = live["spec"]["template"]["spec"]["containers"][0]["securityContext"]
     check("the fixed checkout-api is still the one running", security.get("readOnlyRootFilesystem") is True, security)

@@ -89,6 +89,8 @@ make attack
 make shop
 ```
 
+Wondering why? Open the wizard again with `make wizard`, click **Ask**, then **Why was it refused?** It names each rule and the fix. **What could an attacker reach?** shows that `legacy-worker` can't get to `checkout-api` any more, and that nothing from `checkout-api` can leave. The test compares those answers with the real attacks. If you like, a language model [on your own computer](https://github.com/cyberpunk042/diamondkube#ask) can explain it in other words.
+
 **7. Now a month passes.** Someone urgently needs a shell in `checkout-api`, deletes the policy that refuses it, and forgets to put it back. Nothing breaks and nobody is told. But the first attack works again:
 
 ```bash
