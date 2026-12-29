@@ -20,16 +20,35 @@ from test import Wizard, check, works
 
 SYSTEM = ["istio-system", "kube-system", "kubearmor", "kyverno"]
 ZERO = {**test.BLOCK, "network": "App", "mesh": "App", "system": SYSTEM}
+WATCHER = {"daily": "08:00", "zone": "UTC"}  # no Slack or email: Prometheus passes everything on
 LEVELS = ["nothing", "baseline", "intermediary", "zero trust"]
 # Everything below works in every app of the shop, so a shell isn't needed.
 ORDER = "import urllib.request; print(urllib.request.urlopen('http://checkout-api.payments', timeout=5).read().decode())"
+
+# Istio's proxy accepts every connection first, and only then tries to make it. So this counts only
+# if the other side really answers.
+SEND = """import socket, ssl
+to = socket.getaddrinfo('kubernetes.io', 443, socket.AF_INET, socket.SOCK_STREAM)[0][4]
+print('found it', flush=True)
+ssl.create_default_context().wrap_socket(socket.create_connection(to, 8), server_hostname='kubernetes.io').close()
+print('connected')"""
+
+
+def send_out():
+    """Connects from checkout-api to the internet, where stolen orders would go. It sends nothing."""
+    r = attack.in_app(["python", "-c", SEND])
+    if "connected" in r.stdout:
+        return "succeeded"
+    if "found it" in r.stdout and any(e in r.stderr for e in ("TimeoutError", "ConnectionRefusedError", "ConnectionResetError", "SSLEOFError", "SSLZeroReturnError")):
+        return "refused"
+    return f"invalid: exit {r.returncode}: {r.stderr.strip()[-300:]}"
 
 
 def outcome(r):
     if "order accepted" in r.stdout:
         return "succeeded"
     said = r.stderr.lower()
-    if any(s in said for s in ("connection reset", "remotedisconnected", "closed connection", "server returned nothing")):
+    if any(s in said for s in ("connection reset", "error getting response", "remotedisconnected", "closed connection", "server returned nothing")):
         return "refused by identity"
     if any(s in said for s in ("timed out", "can't connect", "connection refused")):
         return "refused by the network"
@@ -121,7 +140,7 @@ def main():
     check("the other attacks inside the app work", set(results.values()) == {"succeeded"}, results)
     works("legacy-worker can place orders, though it never should", from_worker)
     works("so can an impostor that looks like the storefront", impostor)
-    works("checkout-api can connect to the internet", attack.send_out)
+    works("checkout-api can connect to the internet", send_out)
     works("customers get in through the front door", customer)
 
     print("# 2. DiamondKube turns everything on")
@@ -139,12 +158,12 @@ def main():
         w.post("save", {})
 
         # It gets a namespace of its own, which needs the same rules as the others.
-        s = w.post("watcher", {})[0]
+        s = w.post("watcher", WATCHER)[0]
         check("the watcher runs, and Prometheus passes on what it finds", s.get("running") and s["prometheus"]["found"], s)
         kubectl("label", "namespace", "diamondkube", "istio.io/dataplane-mode=ambient")
         turn_on(w, "the watcher too")
         w.post("save", {})
-        s = w.post("watcher", {})[0]  # so that it compares with the newest setup
+        s = w.post("watcher", WATCHER)[0]  # so that it compares with the newest setup
 
         outcomes = {x["rule"]: x["outcome"] for x in w.post("prove", {})[0]}
         check("every unsafe pod is refused", set(outcomes.values()) == {"blocked"}, outcomes)
@@ -170,7 +189,7 @@ def main():
     check("legacy-worker can't place orders", got.startswith("refused"), got)
     got = impostor()
     check("the impostor gets past the network rule, but Istio sees that it has another account", got == "refused by identity", got)
-    got = attack.send_out()
+    got = send_out()
     check("checkout-api can't connect to the internet", got == "refused", got)
     works("the storefront still reaches checkout-api", attack.from_storefront)
     works("customers still get in", customer)

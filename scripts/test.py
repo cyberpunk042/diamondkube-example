@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 import threading
+import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -47,8 +48,11 @@ class Wizard:
 
     def post(self, path, body):
         r = urllib.request.Request(self.url + "api/" + path, json.dumps(body).encode(), {"X-DiamondKube-Token": self.token})
-        with urllib.request.urlopen(r, timeout=330) as f:
-            return [json.loads(line) for line in f]
+        try:
+            with urllib.request.urlopen(r, timeout=330) as f:
+                return [json.loads(line) for line in f]
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f"{path}: {e.read().decode()}") from None
 
     def get(self, path):
         r = urllib.request.Request(self.url + "api/" + path, headers={"X-DiamondKube-Token": self.token})
