@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/cyberpunk042/diamondkube-example/actions/workflows/ci.yml/badge.svg)](https://github.com/cyberpunk042/diamondkube-example/actions/workflows/ci.yml)
 
-A small shop on Kubernetes, attacked and then protected step by step. It shows how five parts work together, and every claim on this page about blocking an attack is tested on a real cluster for each change.
+A small shop on Kubernetes, attacked and then protected step by step. It shows how six parts work together, and every claim on this page about blocking an attack is tested on a real cluster for each change.
 
 ## Who does what
 
@@ -11,7 +11,8 @@ A small shop on Kubernetes, attacked and then protected step by step. It shows h
 | [Kyverno](https://kyverno.io) | Before an app starts | Refuses unsafe settings, and images that nobody you trust has signed |
 | [KubeArmor](https://kubearmor.io) | While an app runs | Refuses unsafe actions inside the container |
 | [Network policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/) | When apps connect | Built into Kubernetes. Refuse every connection, in and out, except the few that the shop needs |
-| [DiamondKube](https://github.com/cyberpunk042/diamondkube) | When you set it up, whenever you check, and all the time if you start its watcher | Shows what would break, writes fixes for weak apps, creates all the policies, and proves they work. Later, tells you if any of that protection is gone |
+| [Trivy Operator](https://github.com/aquasecurity/trivy-operator) | Once an app runs | Lists the known vulnerabilities in each image |
+| [DiamondKube](https://github.com/cyberpunk042/diamondkube) | When you set it up, whenever you check, and all the time if you start its watcher | Shows what would break, writes fixes for weak apps, creates all the policies, and proves they work. Says which vulnerabilities attackers are known to use, and refuses those images. Later, tells you if any of that protection is gone |
 | [Nirmata agent](https://github.com/nirmata/kyverno-charts/tree/main/charts/nirmata-agent) | After a problem is found | Optional. Can open pull requests that fix problems |
 
 Neither Kyverno nor KubeArmor is enough alone. Kyverno can't see what happens inside a running container. KubeArmor doesn't check how an app is configured, or who built it. And neither stops one app from connecting to another here.
@@ -53,12 +54,12 @@ make stack shop
 make attack
 ```
 
-**3. Open the wizard.** Choose **Production**, **Block now**, **Block**, **Deny by default** and **Only known places**. Then:
+**3. Open the wizard.** Choose **Production**, **Block now**, **Block**, **Deny by default**, **Only known places** and **Refuse at once**. Then:
 
 - Tick `10.43.0.50:5000/shop/`, the shop's own registry.
 - Paste the key from `keys/cosign.pub`. `make stack` made it for you.
 
-The preview shows three weak apps, what each app would no longer be able to do while it runs, and the few connections that stay open. Don't turn it on yet.
+The preview shows four weak apps, what each app would no longer be able to do while it runs, and the few connections that stay open. Don't turn it on yet.
 
 ```bash
 make wizard
@@ -67,9 +68,10 @@ make wizard
 DiamondKube opens with your diamond: eight sides of the shop's protection, and what to do first. Click **Open the wizard**, and in step 4, click **Write the fixes**. The wizard looks inside the running apps, and writes a patch for each one:
 
 - **`checkout-api`** and **`legacy-worker`:** it saw that they only write to `/tmp`, so it makes everything else read-only. Its patches are the ones in [`shop/fixed`](shop/fixed).
+- **`storefront`:** its settings are fine, but its image is old. The scanner finds a long list of vulnerabilities in the shop, and DiamondKube shows the two that matter first: attackers are known to use them, and customers can reach this app. The patch takes the smallest step to a newer image.
 - **`analytics-job`:** it does most of the work, but leaves one thing to you. It can't know why the job uses the node's files.
 
-**4. In a second terminal, apply the fixes.** This uses the wizard's two patches and one that we finished by hand. It also signs the image of `checkout-api`. Click **Test my apps again**, or go back a step and preview again: no app would be blocked. Now turn it on. The wizard watches the shop for 40 seconds, and puts everything back if an app breaks. Then run all three sets of test attacks. In the last step, click **Save my setup**.
+**4. In a second terminal, apply the fixes.** This uses the wizard's three patches and one that we finished by hand. It also signs the image of `checkout-api`. Click **Test my apps again**, or go back a step and preview again: no app would be blocked. Now turn it on. The wizard watches the shop for 40 seconds, and puts everything back if an app breaks. Then run all three sets of test attacks. In the last step, click **Save my setup**.
 
 ```bash
 make fix
@@ -81,7 +83,7 @@ make fix
 make attack
 ```
 
-**6. Try to bring the weak version back.** Kyverno refuses it.
+**6. Try to bring the weak version back.** Kyverno refuses all four apps, also the storefront with its old image.
 
 ```bash
 make shop
@@ -133,7 +135,7 @@ Here the watcher runs on your computer. The wizard's last step can also [put it 
 | | Nobody signed its image | [Signed with your own key](scripts/image.sh) |
 | `legacy-worker` | Runs as root | [Runs as an ordinary user](shop/fixed/legacy-worker.yaml), written by the wizard |
 | `analytics-job` | Uses the node's network and files, and an image with no fixed version | [It never needed them](shop/fixed/analytics-job.yaml), finished by hand |
-| `storefront` | None | None needed |
+| `storefront` | Its image has two vulnerabilities that attackers use: [CVE-2023-44487](https://nvd.nist.gov/vuln/detail/CVE-2023-44487) and [CVE-2023-4863](https://nvd.nist.gov/vuln/detail/CVE-2023-4863) | [A newer image](shop/fixed/storefront.yaml), written by the wizard |
 
 ## The live attacks
 
@@ -163,6 +165,7 @@ This only starts the agent. It has nothing to do until you give it access to a G
 
 - The shop's registry has no password and no HTTPS, so the attack has something to break into. The signing key has no password either. Don't do this for real.
 - A signature proves who built an image. It doesn't prove that the image is safe.
+- The storefront isn't attacked through its two vulnerabilities. The test only shows that the scanner finds them, and that Kyverno refuses the image. Nor does the newer image have none at all: the scanner still lists others, but none that attackers are known to use.
 - It is tested on a single k3s node on Ubuntu 24.04, where KubeArmor uses BPF LSM. Other setups may behave differently. Check yours with `make attack`.
 - Kubernetes stays at 1.37.2, because newer 1.37 releases [break KubeArmor's AppArmor mode](https://github.com/kubernetes/kubernetes/issues/143312).
 - `legacy-worker` and `storefront` keep their shell, because they start with one. `analytics-job` has no KubeArmor policy, because its pods have no labels. The wizard shows both.

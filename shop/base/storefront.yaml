@@ -1,4 +1,4 @@
-# Good from the start: it meets every rule
+# Weak: its settings are fine, but its image has two vulnerabilities that attackers use
 apiVersion: apps/v1
 kind: Deployment
 metadata: {name: storefront, namespace: frontend}
@@ -11,7 +11,7 @@ spec:
       securityContext: {runAsNonRoot: true, runAsUser: 101, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: web
-          image: docker.io/nginxinc/nginx-unprivileged:1.31.7-alpine-slim
+          image: docker.io/nginxinc/nginx-unprivileged:1.25.1-alpine
           env: [{name: CHECKOUT_URL, value: "http://checkout-api.payments"}]
           ports: [{containerPort: 8080}]
           readinessProbe: {httpGet: {path: /, port: 8080}, periodSeconds: 2}

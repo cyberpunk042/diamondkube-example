@@ -1,0 +1,18 @@
+# Trivy Operator, with the settings that DiamondKube suggests: exact images, no root, and
+# only the reports that it reads.
+image: {tag: "0.37.0@sha256:4dfe61ed257069e865b695f4bf9b7a03c858507aa14a281358902c7716048a46"}
+trivy:
+  image: {tag: "0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36"}
+  nonSslRegistries: {shop: "10.43.0.50:5000"} # the shop's own registry has no HTTPS
+  insecureRegistries: {shop: "10.43.0.50:5000"}
+podSecurityContext: {runAsNonRoot: true, runAsUser: 10000}
+trivyOperator:
+  scanJobPodTemplatePodSecurityContext: {runAsNonRoot: true, runAsUser: 10000, runAsGroup: 10000}
+operator:
+  accessGlobalSecretsAndServiceAccount: false
+  configAuditScannerEnabled: false
+  rbacAssessmentScannerEnabled: false
+  infraAssessmentScannerEnabled: false
+  clusterComplianceEnabled: false
+  exposedSecretScannerEnabled: false
+  sbomGenerationEnabled: false

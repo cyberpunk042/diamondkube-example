@@ -1,0 +1,13 @@
+# Written by DiamondKube. Only this comment is ours.
+# The smallest step to an image that was built after the vulnerabilities became known.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storefront
+  namespace: frontend
+spec:
+  template:
+    spec:
+      containers:
+      - image: docker.io/nginxinc/nginx-unprivileged:1.25.5-alpine
+        name: web

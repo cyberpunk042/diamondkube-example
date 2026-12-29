@@ -14,7 +14,7 @@ import attack
 from attack import kubectl
 
 BLOCK = {"profile": "Production", "strictness": "Enforce", "runtime": "Block", "network": "Deny", "auditNamespaces": [],
-         "images": "Known", "signedPlaces": [f"{attack.REGISTRY}/shop/"], "signKey": open("keys/cosign.pub").read()}
+         "images": "Known", "exploited": "Now", "signedPlaces": [f"{attack.REGISTRY}/shop/"], "signKey": open("keys/cosign.pub").read()}
 failed = 0
 
 
@@ -49,6 +49,20 @@ class Wizard:
         r = urllib.request.Request(self.url + "api/" + path, json.dumps(body).encode(), {"X-DiamondKube-Token": self.token})
         with urllib.request.urlopen(r, timeout=330) as f:
             return [json.loads(line) for line in f]
+
+    def get(self, path):
+        r = urllib.request.Request(self.url + "api/" + path, headers={"X-DiamondKube-Token": self.token})
+        with urllib.request.urlopen(r, timeout=330) as f:
+            return json.load(f)
+
+    def scanned(self):
+        """Waits until the scanner has looked at every app, then returns what DiamondKube makes of it."""
+        for _ in range(100):
+            apps = {a["name"]: a for a in self.get("vulnerabilities")["apps"]}
+            if all(a["scanned"] for a in apps.values()):
+                break
+            time.sleep(3)
+        return apps
 
     def plan(self):
         return self.post("plan", BLOCK)[0]
@@ -152,9 +166,15 @@ def main():
 
     print("# 2. DiamondKube shows the problems, then sets up Kyverno and KubeArmor")
     with Wizard() as w:
+        apps = w.scanned()
+        check("the scanner looks at every app, also at the image in the shop's own registry", all(a["scanned"] for a in apps.values()), apps)
+        holes = {h["id"] for i in apps["storefront"]["images"] for h in i["holes"] or []}
+        check("attackers know a way into the storefront, and only there", {"CVE-2023-44487", "CVE-2023-4863"} <= holes
+              and [n for n, a in apps.items() if a["exploited"]] == ["storefront"], {n: a["exploited"] for n, a in apps.items()})
+        check("it comes first, because customers can reach it", next(iter(apps)) == "storefront" and apps["storefront"]["outside"], list(apps))
         p = w.plan()
         weak = sorted(r["name"] for r in p["results"] if r["blocked"])
-        check("the wizard finds the three weak apps", weak == ["analytics-job", "checkout-api", "legacy-worker"], weak)
+        check("the wizard finds the four weak apps", weak == ["analytics-job", "checkout-api", "legacy-worker", "storefront"], weak)
         details = [f.get("detail", "") for r in p["results"] if r["name"] == "checkout-api" for f in r["findings"]]
         check("it sees that nobody signed checkout-api", any("has no signature" in d for d in details), details)
         modes = {r["name"]: {g["guard"]: g["mode"] for g in r.get("runtime", [])} for r in p["results"]}
@@ -163,26 +183,28 @@ def main():
         opened = {o["service"]: o["from"] for n in p["network"] for o in n["open"]}
         check("it keeps the storefront open to all, and checkout-api to the frontend only", opened == {"storefront": [], "checkout-api": ["frontend"]}, p["network"])
 
-        check("every app namespace would close, and the system's own are left alone", {n["namespace"]: n["deny"] for n in p["network"]} ==
+        check("every app namespace would close, and the system's own are left alone", {n["namespace"]: n["deny"] for n in p["network"] if n["namespace"] != "trivy-system"} ==
               {"batch": True, "data-eng": True, "default": True, "frontend": True, "payments": True}, p["network"])
 
         fixes = {f["name"]: f for f in w.post("fixes", BLOCK)[0]}
         left = {name: f["left"] for name, f in fixes.items()}
         check("the wizard's fixes leave only the signature and the node's files to a person",
-              left == {"legacy-worker": [], "checkout-api": ["signed-images"], "analytics-job": ["no-host-files"]}, fixes)
+              left == {"legacy-worker": [], "checkout-api": ["signed-images"], "analytics-job": ["no-host-files"], "storefront": []}, fixes)
         saved = w.post("save-fixes", {})[0]
-        for name in ("checkout-api", "legacy-worker"):
+        for name in ("checkout-api", "legacy-worker", "storefront"):
             wrote, ours = without_comments(f"{saved['path']}/{saved['files'][fixes[name]['file']]}"), without_comments(f"shop/fixed/{name}.yaml")
             check(f"it writes the same fix for {name} as the one in shop/fixed", wrote == ours, "\n".join(wrote))
 
         subprocess.run(["scripts/image.sh", "sign"], check=True)
         shop("fixed")
+        apps = w.scanned()
+        check("the scanner finds nothing like that in the newer storefront", not any(a["exploited"] for a in apps.values()), apps["storefront"])
         p = w.plan()
         check("after the fixes, nothing would be blocked", p["blocked"] == 0 and p["reported"] == 0, p["results"])
         end = w.post("apply", {"choices": BLOCK, "digest": p["digest"]})[-1]
         check("the wizard turns everything on", end.get("done") and "error" not in end, end)
         outcomes = [x["outcome"] for x in w.post("prove", {})[0]]
-        check("all 9 unsafe pods are blocked", outcomes == ["blocked"] * 9, outcomes)
+        check("all 10 unsafe pods are blocked", outcomes == ["blocked"] * 10, outcomes)
         inside = w.post("prove-runtime", {})[0]
         check("the wizard's own attacks inside the apps are blocked", {x["app"] for x in inside} == {"checkout-api", "legacy-worker", "storefront"}
               and {x["outcome"] for x in inside} <= {"blocked", "absent"}, inside)
@@ -211,12 +233,13 @@ def main():
 
     print("# 4. Everything together")
     r = kubectl("apply", "-k", "shop/base", check=False)
-    for app in ("checkout-api", "legacy-worker", "analytics-job"):
+    for app in ("checkout-api", "legacy-worker", "analytics-job", "storefront"):
         refused = any(app in part and "diamondkube-" in part for part in r.stderr.split("Error from server"))
         check(f"the weak {app} is refused as soon as someone applies it", refused, r.stderr)
     live = json.loads(kubectl("get", "-n", "payments", "deployment/checkout-api", "-o", "json").stdout)
     security = live["spec"]["template"]["spec"]["containers"][0]["securityContext"]
     check("the fixed checkout-api is still the one running", security.get("readOnlyRootFilesystem") is True, security)
+    check("for the storefront, that's because of its old image", "diamondkube-no-exploited-images" in r.stderr, r.stderr)
     shop("fixed")
     kubectl("rollout", "restart", "-n", "payments", "deployment/checkout-api")
     shop("fixed")
@@ -235,6 +258,14 @@ def main():
     log = kubectl("logs", "-n", "data-eng", "job/check", check=False).stdout
     check("the fixed analytics job still does its work", r.returncode == 0 and re.match(r"\d+\.\d+ ", log), r.stderr + log)
     kubectl("delete", "job", "-n", "data-eng", "check")
+
+    old = kubectl("get", "vulnerabilityreports", "-n", "payments", "-o", "name").stdout.split()
+    kubectl("delete", "-n", "payments", *old)
+    for _ in range(60):
+        if new := kubectl("get", "vulnerabilityreports", "-n", "payments", "-o", "name").stdout.split():
+            break
+        time.sleep(3)
+    check("under all these rules, the scanner still works", bool(old and new), f"{old} {new}")
 
     print("# 5. A month later")
     code, out = saved_check()
