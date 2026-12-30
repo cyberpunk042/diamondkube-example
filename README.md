@@ -16,7 +16,7 @@ A small shop on Kubernetes, attacked and then protected step by step. It shows h
 
 [Every file, explained](docs/files.md) says what each part of this repository is for, and [the pipeline](docs/pipeline.md) how all of it is tested.
 
-New to DiamondKube? [Its walkthrough](https://github.com/cyberpunk042/diamondkube/blob/main/docs/walkthrough.md) shows every screen first.
+New to DiamondKube? [Its demo](https://cyberpunk042.github.io/diamondkube/) runs in your browser, with a pretend cluster. [Its walkthrough](https://github.com/cyberpunk042/diamondkube/blob/main/docs/walkthrough.md) shows every screen.
 
 ## Who does what
 

@@ -22,7 +22,7 @@ The jobs start together, and don't share anything.
 
 **There's nothing to publish here.** The pipeline may only read the repository. It has no secrets, and it signs the shop's images with a key that it makes itself and throws away with the machine.
 
-**It tests one exact version of DiamondKube.** `make` builds the commit that `DIAMONDKUBE_VERSION` names in [`versions.env`](../versions.env). So a change in the product can't break this shop by surprise. To move to a newer one, change that line and push. The pipeline then says whether the whole story still works.
+**It tests one exact version of DiamondKube.** `make` builds [the release](https://github.com/cyberpunk042/diamondkube/releases) that `DIAMONDKUBE_VERSION` names in [`versions.env`](../versions.env). So a change in the product can't break this shop by surprise. To move to a newer one, change that line and push. The pipeline then says whether the whole story still works.
 
 ## When a job fails
 
