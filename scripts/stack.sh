@@ -23,7 +23,7 @@ for _ in $(seq 60); do
   [ -n "$(kubectl get daemonset -n kubearmor -l kubearmor-app=kubearmor -o name)" ] && break
   sleep 5
 done
-# KubeArmor 1.7.8 switches itself off if it can't read its settings in its first minute, and then never ends.
+# KubeArmor 1.7.8 switches itself off if it can't load everything in its first minute, and then never ends.
 # Kubernetes still calls it ready, so only its log tells. Then it needs a new start.
 armor_works() {
   kubectl rollout status daemonset -n kubearmor -l kubearmor-app=kubearmor --timeout=5m
