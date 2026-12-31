@@ -31,6 +31,15 @@ def shop(version):
         kubectl("rollout", "status", "-n", ns, w, "--timeout=150s")
 
 
+def scan_again():
+    """Starts Trivy Operator again if no scan is running. It tries each app once, and forgets it if that fails."""
+    if "scan-" in kubectl("get", "jobs", "-n", "trivy-system", "-o", "name").stdout:
+        return False
+    kubectl("rollout", "restart", "-n", "trivy-system", "deployment/trivy-operator")
+    print("note  a scan got lost, so the scanner starts again and does what's missing")
+    return True
+
+
 class Wizard:
     """Uses the same local API as the wizard's own screens."""
 
@@ -61,10 +70,13 @@ class Wizard:
 
     def scanned(self):
         """Waits until the scanner has looked at every app, then returns what DiamondKube makes of it."""
-        for _ in range(100):
+        again = False
+        for i in range(120):
             apps = {a["name"]: a for a in self.get("vulnerabilities")["apps"]}
             if all(a["scanned"] for a in apps.values()):
                 break
+            if i > 50 and not again:
+                again = scan_again()
             time.sleep(3)
         return apps
 

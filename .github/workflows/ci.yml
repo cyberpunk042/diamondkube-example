@@ -33,6 +33,7 @@ jobs:
           kubectl get kubearmorpolicies,validatingpolicies,imagevalidatingpolicies -A
           sudo journalctl -u diamondkube-registry --no-pager -n 20 || true
           kubectl get events -A --sort-by=.lastTimestamp | tail -40
+          kubectl get events -n trivy-system --field-selector type=Warning || true
           kubectl logs -n kubearmor -l kubearmor-app=kubearmor --tail=60 || true
           kubectl logs -n kubearmor deployment/kubearmor-relay --tail=20 || true
           kubectl describe pods -n payments | tail -60
@@ -58,6 +59,7 @@ jobs:
           kubectl get kubearmorpolicies,validatingpolicies,imagevalidatingpolicies -A
           sudo journalctl -u diamondkube-registry --no-pager -n 20 || true
           kubectl get events -A --sort-by=.lastTimestamp | tail -40
+          kubectl get events -n trivy-system --field-selector type=Warning || true
           kubectl logs -n kubearmor -l kubearmor-app=kubearmor --tail=60 || true
           kubectl logs -n kubearmor deployment/kubearmor-relay --tail=20 || true
           kubectl get networkpolicies,authorizationpolicies,peerauthentications,gateways,httproutes -A || true

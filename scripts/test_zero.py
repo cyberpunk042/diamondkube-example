@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import attack
 import test
 from attack import kubectl
-from test import Wizard, check, works
+from test import Wizard, check, scan_again, works
 
 SYSTEM = ["istio-system", "kube-system", "kubearmor", "kyverno"]
 ZERO = {**test.BLOCK, "network": "App", "mesh": "App", "system": SYSTEM}
@@ -190,15 +190,17 @@ def main():
               [x for x in net if x["outcome"] not in ("blocked", "absent", "not-tested")])
 
         print("# 3. The diamond")
-        # Prometheus needs time to read its new rules, and the scanner to look at the new images. Trivy's
-        # containers can lock each other out of their cache. Then it tries that scan again later, so give
-        # it more time, but only if a scan is all that's missing.
-        start = time.time()
+        # Prometheus needs time to read its new rules, and the scanner to look at the new images. Trivy
+        # Operator doesn't repeat a scan that failed. So if only that is missing after a while, start it again,
+        # once, as DiamondKube's documentation says.
+        start, again = time.time(), False
         while True:
             after = w.get("diamond")
             missing = {f["title"] for f in after["facets"] if f["level"] < 3}
             if not missing or time.time() - start > (1200 if missing == {"Vulnerabilities"} else 500):
                 break
+            if missing == {"Vulnerabilities"} and not again and time.time() - start > 240:
+                again = scan_again()
             time.sleep(5)
         show(after)
         for f in after["facets"]:
